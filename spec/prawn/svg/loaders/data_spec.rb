@@ -21,6 +21,14 @@ RSpec.describe Prawn::SVG::Loaders::Data do
     end
   end
 
+  context 'with a non-standard image/jpg data URL' do
+    let(:url) { 'data:image/jpg;base64,aGVsbG8=' }
+
+    it 'loads the data' do
+      expect(subject).to eq 'hello'
+    end
+  end
+
   context 'with a data URL that has extra metadata' do
     let(:url) { 'data:image/png;base64;metadata;here,aGVsbG8=' }
 

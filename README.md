@@ -147,7 +147,7 @@ prawn-svg supports almost all of the full SVG 1.1 specification:
 
  - `<style>` (see CSS section below)
 
- - `<image>` referencing a JPEG, PNG, or SVG image,  with `http:`, `https:`, `data:image/jpeg;base64`,
+ - `<image>` referencing a JPEG, PNG, or SVG image,  with `http:`, `https:`, `data:image/jpeg;base64` (or `image/jpg`),
    `data:image/png;base64`, `data:image/svg+xml;base64` and `file:` schemes (`http:`, `https:` and `file:` are
    disabled by default for security reasons, see Options section above)
 
