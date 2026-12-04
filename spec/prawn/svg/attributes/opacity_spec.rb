@@ -4,11 +4,12 @@ describe Prawn::SVG::Attributes::Opacity do
   class OpacityTestElement
     include Prawn::SVG::Attributes::Opacity
 
-    attr_accessor :properties, :state
+    attr_accessor :properties, :state, :document
 
     def initialize
       @properties = ::Prawn::SVG::Properties.new
       @state = ::Prawn::SVG::State.new
+      @document = Struct.new(:gradients, :color_mode).new({}, :rgb)
     end
 
     def computed_properties
@@ -82,6 +83,37 @@ describe Prawn::SVG::Attributes::Opacity do
         expect(element.state.opacity).to eq 0.5
         expect(element.state.last_fill_opacity).to eq 0.2
         expect(element.state.last_stroke_opacity).to eq 0.3
+      end
+    end
+
+    context 'with a fill color that has an alpha' do
+      it 'multiplies the alpha into the fill opacity' do
+        element.computed_properties.fill = Prawn::SVG::Paint.parse('rgba(0, 0, 0, 0.5)')
+        element.computed_properties.fill_opacity = '0.4'
+        element.computed_properties.opacity = '0.5'
+
+        expect(element).to receive(:add_call_and_enter).with('transparent', 0.1, 0.5)
+        subject
+      end
+    end
+
+    context 'with a stroke color that has an alpha' do
+      it 'multiplies the alpha into the stroke opacity' do
+        element.computed_properties.stroke = Prawn::SVG::Paint.parse('hsla(0, 0%, 0%, 0.5)')
+        element.computed_properties.stroke_opacity = '0.5'
+
+        expect(element).to receive(:add_call_and_enter).with('transparent', 1, 0.25)
+        subject
+      end
+    end
+
+    context 'with a currentColor fill and a color that has an alpha' do
+      it 'multiplies the alpha into the fill opacity' do
+        element.computed_properties.color = Prawn::SVG::Color.parse(['rgba', %w[0 0 0 0.25]])
+        element.computed_properties.fill = Prawn::SVG::Paint.parse('currentColor')
+
+        expect(element).to receive(:add_call_and_enter).with('transparent', 0.25, 1)
+        subject
       end
     end
   end

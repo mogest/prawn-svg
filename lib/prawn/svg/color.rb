@@ -1,11 +1,19 @@
 class Prawn::SVG::Color
-  CMYK = Struct.new(:value) do
+  CMYK = Struct.new(:value, :alpha) do
+    def initialize(value, alpha = 1.0)
+      super
+    end
+
     def to_cmyk
       self
     end
   end
 
-  RGB = Struct.new(:value) do
+  RGB = Struct.new(:value, :alpha) do
+    def initialize(value, alpha = 1.0)
+      super
+    end
+
     def to_rgb
       [value[0..1], value[2..3], value[4..5]].map { |h| h.to_i(16) / 255.0 }
     end
@@ -14,12 +22,12 @@ class Prawn::SVG::Color
       r, g, b = rgb = to_rgb
       k = 1 - rgb.max
       if k == 1
-        CMYK.new([0, 0, 0, 100])
+        CMYK.new([0, 0, 0, 100], alpha)
       else
         c = (1 - r - k) / (1 - k)
         m = (1 - g - k) / (1 - k)
         y = (1 - b - k) / (1 - k)
-        CMYK.new([c, m, y, k].map { |v| (v * 100).round })
+        CMYK.new([c, m, y, k].map { |v| (v * 100).round }, alpha)
       end
     end
   end
@@ -184,16 +192,21 @@ class Prawn::SVG::Color
 
     def parse(value)
       case value
-      in ['rgb', args]
-        return unless args.length == 3
+      in ['rgb' | 'rgba', [r, g, b, *rest]]
+        return if rest.length > 1
 
-        rgb =
-          args.map do |arg|
-            number = to_float(arg, 2.55) or break
-            format('%02x', number.clamp(0, 255).round)
-          end
+        rgb = [r, g, b].map { |arg| to_float(arg, 2.55) or break }
+        rgb && rgb_color(rgb, rest.first)
 
-        rgb && RGB.new(rgb.join)
+      in ['hsl' | 'hsla', [h, s, l, *rest]]
+        return if rest.length > 1
+
+        hue = Float(h, exception: false)
+        saturation = percentage(s)
+        lightness = percentage(l)
+        return unless hue&.finite? && saturation && lightness
+
+        rgb_color(hsl_to_rgb(hue, saturation, lightness), rest.first)
 
       in ['device-cmyk', args]
         return unless args.length == 4
@@ -212,6 +225,9 @@ class Prawn::SVG::Color
       in /\A#[0-9a-f]{6}\z/i
         RGB.new(value[1..])
 
+      in /\Atransparent\z/i
+        RGB.new('000000', 0.0)
+
       in String => color
         if (hex = HTML_COLORS[color.downcase])
           RGB.new(hex)
@@ -227,6 +243,30 @@ class Prawn::SVG::Color
     end
 
     private
+
+    def rgb_color(rgb, alpha)
+      alpha = alpha ? Float(alpha, exception: false) : 1.0
+      return unless alpha
+
+      RGB.new(rgb.map { |c| format('%02x', c.clamp(0, 255).round) }.join, alpha.clamp(0.0, 1.0))
+    end
+
+    # The algorithm from CSS Color 4, which gives the same result as CSS Color 3's.
+    def hsl_to_rgb(hue, saturation, lightness)
+      saturation = saturation.clamp(0.0, 1.0)
+      lightness = lightness.clamp(0.0, 1.0)
+      a = saturation * [lightness, 1 - lightness].min
+
+      [0, 8, 4].map do |n|
+        k = (n + (hue / 30)) % 12
+        (lightness - (a * [-1, [k - 3, 9 - k, 1].min].max)) * 255
+      end
+    end
+
+    def percentage(string)
+      number = Float(string.delete_suffix('%'), exception: false) if string.end_with?('%')
+      number && (number / 100)
+    end
 
     def to_float(string, percentage_multiplier)
       if string[-1] == '%'

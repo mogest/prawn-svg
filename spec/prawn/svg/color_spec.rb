@@ -39,7 +39,57 @@ describe Prawn::SVG::Color do
     end
 
     it "returns nil if it doesn't recognise the function" do
-      expect(parse('hsl(0, 0, 0)')).to be nil
+      expect(parse('hwb(0, 0%, 0%)')).to be nil
+    end
+
+    it 'defaults alpha to 1' do
+      expect(parse('red').alpha).to eq 1.0
+    end
+
+    it 'converts transparent to transparent black' do
+      expect(parse('Transparent')).to eq Prawn::SVG::Color::RGB.new('000000', 0.0)
+    end
+
+    it 'converts rgba and rgb with an alpha, clamping the alpha' do
+      expect(parse('rgba(16, 32, 48, 0.5)')).to eq Prawn::SVG::Color::RGB.new('102030', 0.5)
+      expect(parse('rgb(16, 32, 48, 0.5)')).to eq Prawn::SVG::Color::RGB.new('102030', 0.5)
+      expect(parse('rgba(100%, 0%, 0%, 2)')).to eq Prawn::SVG::Color::RGB.new('ff0000', 1.0)
+      expect(parse('rgba(0, 0, 0, -1)')).to eq Prawn::SVG::Color::RGB.new('000000', 0.0)
+    end
+
+    it 'converts rgba without an alpha' do
+      expect(parse('rgba(16, 32, 48)')).to eq Prawn::SVG::Color::RGB.new('102030', 1.0)
+    end
+
+    it 'returns nil for an invalid alpha or too many arguments' do
+      expect(parse('rgba(0, 0, 0, x)')).to be nil
+      expect(parse('rgba(0, 0, 0, 50%)')).to be nil
+      expect(parse('rgba(0, 0, 0, 1, 1)')).to be nil
+    end
+
+    it 'converts hsl and hsla' do
+      expect(parse('hsl(0, 100%, 50%)')).to eq Prawn::SVG::Color::RGB.new('ff0000')
+      expect(parse('hsl(120, 100%, 25%)')).to eq Prawn::SVG::Color::RGB.new('008000')
+      expect(parse('hsl(-120, 100%, 50%)')).to eq Prawn::SVG::Color::RGB.new('0000ff')
+      expect(parse('hsl(600, 100%, 50%)')).to eq Prawn::SVG::Color::RGB.new('0000ff')
+      expect(parse('hsl(210, 50%, 60%)')).to eq Prawn::SVG::Color::RGB.new('6699cc')
+      expect(parse('hsl(0, 200%, -10%)')).to eq Prawn::SVG::Color::RGB.new('000000')
+      expect(parse('hsla(0, 0%, 100%, 0.25)')).to eq Prawn::SVG::Color::RGB.new('ffffff', 0.25)
+      expect(parse('hsl(0, 0%, 100%, 0.25)')).to eq Prawn::SVG::Color::RGB.new('ffffff', 0.25)
+    end
+
+    it 'returns nil if hsl saturation or lightness are not percentages, or hue is' do
+      expect(parse('hsl(0, 100, 50%)')).to be nil
+      expect(parse('hsl(0, 100%, 50)')).to be nil
+      expect(parse('hsl(0%, 100%, 50%)')).to be nil
+      expect(parse('hsl(0, 100%)')).to be nil
+    end
+  end
+
+  describe '#to_cmyk' do
+    it 'preserves alpha' do
+      expect(Prawn::SVG::Color::RGB.new('000000', 0.5).to_cmyk).to eq Prawn::SVG::Color::CMYK.new([0, 0, 0, 100], 0.5)
+      expect(Prawn::SVG::Color::RGB.new('ff0000', 0.5).to_cmyk).to eq Prawn::SVG::Color::CMYK.new([0, 100, 100, 0], 0.5)
     end
   end
 end

@@ -7,7 +7,7 @@ require 'tempfile'
 Dir["#{File.dirname(__FILE__)}/support/**/*.rb"].sort.each { |f| require f }
 
 module Support
-  def flatten_calls(_calls)
+  def flatten_calls(calls)
     [].tap do |flattened_calls|
       add = lambda do |local_calls|
         local_calls.each do |call|
@@ -16,7 +16,7 @@ module Support
         end
       end
 
-      add.call element.base_calls
+      add.call calls
     end
   end
 

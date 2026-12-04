@@ -170,7 +170,8 @@ class Prawn::SVG::Elements::Gradient < Prawn::SVG::Elements::Base
       # Offsets must be strictly increasing (SVG 13.2.4)
       offset = result.last[:offset] if result.last && result.last[:offset] > offset
 
-      result << { offset: offset, color: stop.color.value, opacity: stop.computed_properties.stop_opacity.clamp(0.0, 1.0) }
+      opacity = stop.computed_properties.stop_opacity.clamp(0.0, 1.0) * stop.color.alpha
+      result << { offset: offset, color: stop.color.value, opacity: opacity }
     end
 
     if stops.empty?

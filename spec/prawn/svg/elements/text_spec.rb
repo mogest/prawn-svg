@@ -389,7 +389,7 @@ describe Prawn::SVG::Elements::Text do
       it 'calls text_rendering_mode with the requested options' do
         element.process
 
-        calls_flat = flatten_calls(element.calls)
+        calls_flat = flatten_calls(element.base_calls)
         expect(calls_flat).to include(['stroke_color', ['ff0000'], {}])
 
         allow(prawn).to receive(:font).and_call_original
@@ -410,7 +410,7 @@ describe Prawn::SVG::Elements::Text do
       it 'calls text_rendering_mode with the requested options' do
         element.process
 
-        calls_flat = flatten_calls(element.calls)
+        calls_flat = flatten_calls(element.base_calls)
         expect(calls_flat).to include(['stroke_color', ['ff0000'], {}])
 
         allow(prawn).to receive(:text_rendering_mode).and_call_original

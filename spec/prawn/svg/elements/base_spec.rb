@@ -165,6 +165,87 @@ describe Prawn::SVG::Elements::Base do
       end
     end
 
+    context 'with a transparent fill' do
+      let(:svg) { '<svg><rect width="10" height="10" fill="transparent" stroke="rgba(255, 0, 0, 0.5)"/></svg>' }
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it 'paints with zero fill opacity rather than black, and reports no issue' do
+        element.process
+
+        expect(flatten_calls(element.base_calls)).to include ['transparent', [0.0, 0.5], {}]
+        expect(document.issues).to be_empty
+      end
+    end
+
+    context 'with an image inside a group with a transparent fill' do
+      let(:png) { 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }
+      let(:svg) { %(<svg><g fill="transparent"><image width="5" height="5" href="data:image/png;base64,#{png}"/></g></svg>) }
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it "doesn't apply the fill's alpha to the image" do
+        element.process
+
+        transparent_calls = flatten_calls(element.base_calls).select { |call| call.first == 'transparent' }
+        expect(transparent_calls).to eq [['transparent', [0.0, 1], {}], ['transparent', [1, 1], {}]]
+      end
+    end
+
+    context 'with a transparent fill inside a clip path' do
+      let(:svg) do
+        '<svg><clipPath id="c"><text fill="transparent">ab</text></clipPath><rect width="10" height="10" clip-path="url(#c)"/></svg>'
+      end
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it "doesn't apply the fill's alpha to the clip" do
+        element.process
+
+        text = flatten_calls(element.base_calls).find { |call| call.first == 'svg:render' }[1].first
+        expect(flatten_calls(text.base_calls).map(&:first)).not_to include 'transparent'
+      end
+    end
+
+    context 'with a clip path inheriting a zero fill opacity' do
+      let(:svg) do
+        '<svg fill-opacity="0"><clipPath id="c"><rect width="5" height="5"/></clipPath><rect width="10" height="10" clip-path="url(#c)"/></svg>'
+      end
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it 'adds no opacity call to the clip' do
+        element.process
+
+        clip_calls = document.elements_by_id['c'].base_calls
+        expect(flatten_calls(clip_calls).map(&:first)).not_to include 'transparent'
+      end
+    end
+
+    context 'with hidden text inside a clip path' do
+      let(:svg) do
+        '<svg><clipPath id="c"><text visibility="hidden">ab</text></clipPath><rect width="10" height="10" clip-path="url(#c)"/></svg>'
+      end
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it 'keeps the text out of the clip' do
+        element.process
+
+        text = flatten_calls(element.base_calls).find { |call| call.first == 'svg:render' }[1].first
+        expect(flatten_calls(text.base_calls)).to include ['transparent', [0, 0], {}]
+      end
+    end
+
+    context 'with a color that has an alpha in CMYK mode' do
+      let(:svg) { '<svg><rect width="10" height="10" fill="rgba(255, 0, 0, 0.5)"/></svg>' }
+      let(:document) { Prawn::SVG::Document.new(svg, [800, 600], { color_mode: :cmyk }) }
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it 'converts the color and keeps the alpha' do
+        element.process
+
+        calls = flatten_calls(element.base_calls)
+        expect(calls).to include ['transparent', [0.5, 1], {}]
+        expect(calls).to include ['fill_color', [[0, 100, 100, 0]], {}]
+      end
+    end
+
     it 'specifies no color if the URL is unresolvable' do
       expect(element).to_not receive(:add_call)
       element.properties.fill = Prawn::SVG::Paint.parse('url(bad)')

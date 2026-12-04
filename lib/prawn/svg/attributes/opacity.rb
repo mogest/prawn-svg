@@ -11,13 +11,13 @@ module Prawn::SVG::Attributes::Opacity
     # opacity and fill/stroke opacity can both be applied to the same element, and they multiply together.
 
     opacity = computed_properties.opacity&.to_f&.clamp(0, 1)
-    fill_opacity = computed_properties.fill_opacity.to_f.clamp(0, 1)
-    stroke_opacity = computed_properties.stroke_opacity.to_f.clamp(0, 1)
+    fill_opacity = paint_opacity(computed_properties.fill_opacity, computed_properties.fill)
+    stroke_opacity = paint_opacity(computed_properties.stroke_opacity, computed_properties.stroke)
 
     state.opacity *= opacity if opacity
 
-    fill_opacity = (fill_opacity || 1) * state.opacity
-    stroke_opacity = (stroke_opacity || 1) * state.opacity
+    fill_opacity *= state.opacity
+    stroke_opacity *= state.opacity
 
     fill_opacity = stroke_opacity = 0 if computed_properties.visibility != 'visible'
 
@@ -26,5 +26,15 @@ module Prawn::SVG::Attributes::Opacity
       state.last_stroke_opacity = stroke_opacity
       add_call_and_enter 'transparent', fill_opacity, stroke_opacity
     end
+  end
+
+  private
+
+  def paint_opacity(opacity, paint)
+    # Clip paths ignore paint, and images aren't painted with fill or stroke.
+    return 1 if state.inside_clip_path || is_a?(Prawn::SVG::Elements::Image)
+
+    color = paint.resolve(document.gradients, computed_properties.color, document.color_mode)
+    opacity.to_f.clamp(0, 1) * (color.respond_to?(:alpha) ? color.alpha : 1)
   end
 end

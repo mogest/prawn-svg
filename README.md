@@ -185,8 +185,8 @@ prawn-svg supports almost all of the full SVG 1.1 specification:
 
  - transform methods: `translate`, `translateX`, `translateY`, `rotate`, `scale`, `skewX`, `skewY`, `matrix`
 
- - colors: HTML standard names, `#xxx`, `#xxxxxx`, `rgb(1, 2, 3)`, `rgb(1%, 2%, 3%)`, and also the non-standard
-   `device-cmyk(1, 2, 3, 4)` for CMYK colors
+ - colors: CSS Color Level 3 (HTML standard names, `transparent`, `#xxx`, `#xxxxxx`, `rgb()`, `rgba()`, `hsl()`,
+   `hsla()`, with alpha), and also the non-standard `device-cmyk(1, 2, 3, 4)` for CMYK colors
 
  - measurements specified in `pt`, `cm`, `dm`, `ft`, `in`, `m`, `mm`, `yd`, `pc`, `%`
 

@@ -421,4 +421,22 @@ describe Prawn::SVG::Elements::Gradient do
       end
     end
   end
+
+  describe 'stop colors with alpha' do
+    let(:svg) do
+      <<-SVG
+        <linearGradient id="flag" style="color: rgba(0, 0, 255, 0.5)">
+          <stop offset="0" stop-color="rgba(255, 0, 0, 0.5)" stop-opacity="0.5"/>
+          <stop offset="1" stop-color="currentColor"/>
+        </linearGradient>
+      SVG
+    end
+
+    it 'multiplies the alpha into the stop opacity' do
+      expect(element.stops).to eq [
+        { offset: 0.0, color: 'ff0000', opacity: 0.25 },
+        { offset: 1.0, color: '0000ff', opacity: 0.5 }
+      ]
+    end
+  end
 end

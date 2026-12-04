@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="550" viewBox="0 0 480 550" font-family="Helvetica" font-size="8.5">
+  <title>CSS Color Level 3 colours and alpha</title>
+  <desc>Each tile draws over a checkerboard so transparency shows. The label under each tile says what should be visible.</desc>
+
+  <style>
+    .css-transparent { fill: transparent; stroke: navy; stroke-width: 3; }
+  </style>
+
+  <defs>
+    <pattern id="checks" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#ffffff"/>
+      <rect width="5" height="5" fill="#bbbbbb"/>
+      <rect x="5" y="5" width="5" height="5" fill="#bbbbbb"/>
+    </pattern>
+    <rect id="board" width="100" height="70" fill="url(#checks)"/>
+
+    <linearGradient id="red-to-transparent">
+      <stop offset="0" stop-color="red"/>
+      <stop offset="1" stop-color="transparent"/>
+    </linearGradient>
+    <linearGradient id="alpha-stops" style="color: rgba(0, 128, 0, 0.5)">
+      <stop offset="0" stop-color="hsla(240, 100%, 50%, 0.25)"/>
+      <stop offset="1" stop-color="currentColor"/>
+    </linearGradient>
+    <clipPath id="text-clip">
+      <text x="14" y="50" font-size="34" font-weight="bold" fill="transparent">CLIP</text>
+    </clipPath>
+  </defs>
+
+  <!-- Row 1: transparent -->
+  <g transform="translate(10, 10)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="transparent" stroke="black" stroke-width="3"/>
+    <text y="84">fill="transparent"</text>
+    <text y="95">black outline only</text>
+  </g>
+  <g transform="translate(130, 10)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="TRANSPARENT" stroke="Transparent" stroke-width="3"/>
+    <text y="84">fill and stroke transparent</text>
+    <text y="95">nothing drawn</text>
+  </g>
+  <g transform="translate(250, 10)">
+    <use xlink:href="#board"/>
+    <polygon points="10,60 10,10 90,10 90,60" fill="white" stroke="transparent"/>
+    <text y="84">Graphviz background</text>
+    <text y="95">white box, no outline</text>
+  </g>
+  <g transform="translate(370, 10)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" class="css-transparent"/>
+    <text y="84">CSS fill: transparent</text>
+    <text y="95">navy outline only</text>
+  </g>
+
+  <!-- Row 2: rgb / rgba -->
+  <g transform="translate(10, 120)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="rgba(255, 0, 0, 0.5)"/>
+    <text y="84">rgba(255, 0, 0, 0.5)</text>
+    <text y="95">half-transparent red</text>
+  </g>
+  <g transform="translate(130, 120)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="rgb(100%, 0%, 0%, 0.5)"/>
+    <text y="84">rgb(100%, 0%, 0%, 0.5)</text>
+    <text y="95">same as left</text>
+  </g>
+  <g transform="translate(250, 120)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="rgba(255, 0, 0)"/>
+    <text y="84">rgba(255, 0, 0)</text>
+    <text y="95">opaque red</text>
+  </g>
+  <g transform="translate(370, 120)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="40" height="50" fill="rgba(255, 0, 0, 2)"/>
+    <rect x="50" y="10" width="40" height="50" fill="rgba(255, 0, 0, -1)" stroke="black"/>
+    <text y="84">alpha 2 | alpha -1</text>
+    <text y="95">opaque | outline only</text>
+  </g>
+
+  <!-- Row 3: hsl / hsla -->
+  <g transform="translate(10, 230)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="hsl(240, 100%, 50%)"/>
+    <text y="84">hsl(240, 100%, 50%)</text>
+    <text y="95">opaque blue</text>
+  </g>
+  <g transform="translate(130, 230)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="hsla(240, 100%, 50%, 0.3)"/>
+    <text y="84">hsla(240, 100%, 50%, 0.3)</text>
+    <text y="95">faint blue</text>
+  </g>
+  <g transform="translate(250, 230)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="hsl(600, 100%, 50%)"/>
+    <text y="84">hsl(600, 100%, 50%)</text>
+    <text y="95">hue wraps: opaque blue</text>
+  </g>
+  <g transform="translate(370, 230)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="hsl(30, 150%, 50%, 0.6)"/>
+    <text y="84">hsl(30, 150%, 50%, 0.6)</text>
+    <text y="95">orange, 60% opaque</text>
+  </g>
+
+  <!-- Row 4: alpha combined with opacity properties -->
+  <g transform="translate(10, 340)">
+    <use xlink:href="#board"/>
+    <rect x="15" y="15" width="70" height="40" fill="yellow" stroke="rgba(0, 0, 255, 0.5)" stroke-width="10"/>
+    <text y="84">rgba stroke on yellow</text>
+    <text y="95">fill shows through stroke</text>
+  </g>
+  <g transform="translate(130, 340)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="40" height="50" fill="rgba(255, 0, 0, 0.5)" fill-opacity="0.5"/>
+    <rect x="50" y="10" width="40" height="50" fill="red" fill-opacity="0.25"/>
+    <text y="84">rgba 0.5 x fill-opacity 0.5</text>
+    <text y="95">matches right half</text>
+  </g>
+  <g transform="translate(250, 340)">
+    <use xlink:href="#board"/>
+    <g opacity="0.5">
+      <rect x="10" y="10" width="40" height="50" fill="rgba(0, 128, 0, 0.5)"/>
+    </g>
+    <rect x="50" y="10" width="40" height="50" fill="green" fill-opacity="0.25"/>
+    <text y="84">opacity 0.5 x rgba 0.5</text>
+    <text y="95">matches right half</text>
+  </g>
+  <g transform="translate(370, 340)" color="rgba(0, 128, 0, 0.5)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="currentColor"/>
+    <text y="84" fill="black">color: rgba(r, g, b, 0.5)</text>
+    <text y="95" fill="black">currentColor: faint green</text>
+  </g>
+
+  <!-- Row 5: gradients, groups, clip paths, text -->
+  <g transform="translate(10, 450)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="url(#red-to-transparent)"/>
+    <text y="84">stop-color transparent</text>
+    <text y="95">red fading out</text>
+  </g>
+  <g transform="translate(130, 450)">
+    <use xlink:href="#board"/>
+    <rect x="10" y="10" width="80" height="50" fill="url(#alpha-stops)"/>
+    <text y="84">hsla stop to currentColor</text>
+    <text y="95">faint blue to faint green</text>
+  </g>
+  <g transform="translate(250, 450)">
+    <use xlink:href="#board"/>
+    <g fill="transparent">
+      <rect x="10" y="10" width="38" height="50"/>
+      <rect x="52" y="10" width="18" height="50" fill="purple"/>
+      <image x="72" y="10" width="18" height="50" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="/>
+    </g>
+    <text y="84">group fill transparent</text>
+    <text y="95">empty | purple | image</text>
+  </g>
+  <g transform="translate(370, 450)">
+    <use xlink:href="#board"/>
+    <rect width="100" height="70" fill="darkorange" clip-path="url(#text-clip)"/>
+    <text y="84">clip text fill transparent</text>
+    <text y="95">orange "CLIP"</text>
+  </g>
+</svg>
