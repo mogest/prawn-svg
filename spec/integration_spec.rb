@@ -93,7 +93,7 @@ describe 'Integration test' do
   end
 
   describe 'sample file rendering' do
-    files = Dir["#{root}/spec/sample_svg/*.svg"]
+    files = Dir["#{root}/spec/sample_svg/{,local/}*.svg"]
 
     expected_issues = {
       'bad.svg'                => ["Unknown attribute 'lineHeight' on <text>"],

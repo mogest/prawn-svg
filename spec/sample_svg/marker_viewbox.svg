@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg height='188' preserveAspectRatio='xMidYMid meet' version='1.1' viewBox='150 53 604 188' width='604'
+	xmlns:xlink='http://www.w3.org/1999/xlink'
+	xmlns='http://www.w3.org/2000/svg'>
+	<defs>
+		<marker id='sequenceflow-end-white-black-545bkfytrdsikj6wxvup3ieim' markerHeight='10' markerWidth='10' orient='auto' refX='11' refY='10' viewBox='0 0 20 20'>
+			<path d='M 1 5 L 11 10 L 1 15 Z' style='fill: black; stroke-width: 1px; stroke-linecap: round; stroke-dasharray: 10000, 1; stroke: black;'/>
+		</marker>
+	</defs>
+    <g>
+        <path d='m  660,99L712,99 ' style='fill: none; stroke-width: 2px; stroke: black; stroke-linejoin: round; marker-end: url(&apos;#sequenceflow-end-white-black-545bkfytrdsikj6wxvup3ieim&apos;);'/>
+    </g>
+</svg>

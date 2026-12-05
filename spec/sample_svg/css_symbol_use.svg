@@ -1,0 +1,14 @@
+<svg width="240" height="240" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink='http://www.w3.org/1999/xlink'>
+<style>
+    .thing .ok { fill: red; }
+</style>
+
+<g class="thing">
+    <symbol id="hello">
+        <rect x="10" y="10" width="100" height="100" class="ok" />
+    </symbol>
+</g>
+
+<use xlink:href="#hello" />
+
+</svg>

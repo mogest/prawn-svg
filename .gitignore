@@ -8,3 +8,4 @@ prawn-svg-*.gem
 vendor/bundle/
 .bundle/
 .mise.toml
+spec/sample_svg/local/

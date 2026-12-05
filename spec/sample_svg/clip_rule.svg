@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="500" viewBox="0 0 600 500">
+  <defs>
+    <!-- Concentric circles: nonzero -->
+    <clipPath id="circles-nonzero">
+      <circle cx="100" cy="100" r="80"/>
+      <circle cx="100" cy="100" r="40"/>
+    </clipPath>
+
+    <!-- Concentric circles: evenodd (should still be solid per SVG spec) -->
+    <clipPath id="circles-evenodd" clip-rule="evenodd">
+      <circle cx="100" cy="100" r="80"/>
+      <circle cx="100" cy="100" r="40"/>
+    </clipPath>
+
+    <!-- Inherited evenodd on concentric circles -->
+    <g clip-rule="evenodd">
+      <clipPath id="circles-inherited">
+        <circle cx="100" cy="100" r="80"/>
+        <circle cx="100" cy="100" r="40"/>
+      </clipPath>
+    </g>
+
+    <!-- Star: nonzero (completely filled) -->
+    <clipPath id="star-nonzero">
+      <path d="M100,10 L40,198 L190,78 L10,78 L160,198 Z"/>
+    </clipPath>
+
+    <!-- Star: evenodd (hollow center) -->
+    <clipPath id="star-evenodd" clip-rule="evenodd">
+      <path d="M100,10 L40,198 L190,78 L10,78 L160,198 Z"/>
+    </clipPath>
+
+    <!-- Star: inherited evenodd -->
+    <g clip-rule="evenodd">
+      <clipPath id="star-inherited">
+        <path d="M100,10 L40,198 L190,78 L10,78 L160,198 Z"/>
+      </clipPath>
+    </g>
+  </defs>
+
+  <!-- Background -->
+  <rect width="600" height="500" fill="#f0f0f0"/>
+
+  <!-- Row 1: Concentric circles -->
+  <text x="100" y="25" text-anchor="middle" font-size="14" font-weight="bold">nonzero (default)</text>
+  <text x="300" y="25" text-anchor="middle" font-size="14" font-weight="bold">evenodd</text>
+  <text x="500" y="25" text-anchor="middle" font-size="14" font-weight="bold">inherited evenodd</text>
+  <text x="300" y="50" text-anchor="middle" font-size="12">Concentric circles (all should be solid)</text>
+
+  <g transform="translate(0,55)">
+    <rect x="10" y="10" width="180" height="180" fill="blue" clip-path="url(#circles-nonzero)"/>
+  </g>
+  <g transform="translate(200,55)">
+    <rect x="10" y="10" width="180" height="180" fill="green" clip-path="url(#circles-evenodd)"/>
+  </g>
+  <g transform="translate(400,55)">
+    <rect x="10" y="10" width="180" height="180" fill="purple" clip-path="url(#circles-inherited)"/>
+  </g>
+
+  <!-- Row 2: Star shapes -->
+  <text x="100" y="280" text-anchor="middle" font-size="14" font-weight="bold">nonzero star</text>
+  <text x="300" y="280" text-anchor="middle" font-size="14" font-weight="bold">evenodd star</text>
+  <text x="500" y="280" text-anchor="middle" font-size="14" font-weight="bold">inherited evenodd star</text>
+
+  <g transform="translate(0,290)">
+    <rect x="0" y="0" width="200" height="210" fill="red" clip-path="url(#star-nonzero)"/>
+  </g>
+  <g transform="translate(200,290)">
+    <rect x="0" y="0" width="200" height="210" fill="orange" clip-path="url(#star-evenodd)"/>
+  </g>
+  <g transform="translate(400,290)">
+    <rect x="0" y="0" width="200" height="210" fill="purple" clip-path="url(#star-inherited)"/>
+  </g>
+</svg>
