@@ -1,8 +1,10 @@
 class Prawn::SVG::Elements::Viewport < Prawn::SVG::Elements::Base
+  attr_writer :size_overrides
+
   def parse
     parent_dimensions = [state.viewport_sizing.viewport_width, state.viewport_sizing.viewport_height]
 
-    @sizing = Prawn::SVG::Calculators::DocumentSizing.new(parent_dimensions, attributes)
+    @sizing = Prawn::SVG::Calculators::DocumentSizing.new(parent_dimensions, attributes.merge(@size_overrides || {}))
     @sizing.calculate
     raise SkipElementError, "Invalid attributes on tag #{name}; skipping tag" if @sizing.negative?
     raise SkipElementQuietly if @sizing.invalid?

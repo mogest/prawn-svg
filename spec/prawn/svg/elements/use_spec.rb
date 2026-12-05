@@ -72,6 +72,97 @@ describe Prawn::SVG::Elements::Use do
     end
   end
 
+  describe 'local reference to svg' do
+    let(:svg) do
+      <<~SVG
+        <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+          <defs>
+            <svg id="s1" width="50" height="50" viewBox="0 0 10 10">
+              <rect width="10" height="10"/>
+            </svg>
+          </defs>
+          #{uses}
+        </svg>
+      SVG
+    end
+
+    before { element.process }
+
+    context 'without a width or height on the use' do
+      let(:uses) { '<use xlink:href="#s1"/>' }
+
+      it "keeps the svg's own size" do
+        expect(flattened_calls).to include ['rectangle', [[0, 200.0], 50.0, 50.0], {}]
+      end
+    end
+
+    context 'with a width and height on the use' do
+      let(:uses) { '<use xlink:href="#s1" width="80" height="80"/>' }
+
+      it "overrides the svg's size" do
+        expect(flattened_calls).to include ['rectangle', [[0, 200.0], 80.0, 80.0], {}]
+      end
+    end
+
+    context 'with only a width on the use' do
+      let(:uses) { '<use xlink:href="#s1" width="80"/>' }
+
+      it "overrides only the svg's width" do
+        expect(flattened_calls).to include ['rectangle', [[0, 200.0], 80.0, 50.0], {}]
+      end
+    end
+
+    context 'used twice, first with a width and height' do
+      let(:uses) { '<use xlink:href="#s1" width="80" height="80"/><use xlink:href="#s1"/>' }
+
+      it "doesn't carry the first use's size over to the second" do
+        expect(flattened_calls).to include ['rectangle', [[0, 200.0], 80.0, 80.0], {}]
+        expect(flattened_calls).to include ['rectangle', [[0, 200.0], 50.0, 50.0], {}]
+      end
+    end
+  end
+
+  describe 'forward reference to svg with a width and height on the use' do
+    let(:svg) do
+      <<~SVG
+        <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+          <use xlink:href="#s1" width="80" height="80"/>
+          <svg id="s1" width="50" height="50" viewBox="0 0 10 10">
+            <rect width="10" height="10"/>
+          </svg>
+        </svg>
+      SVG
+    end
+
+    before { element.process }
+
+    it 'renders the svg itself at its own size' do
+      expect(flattened_calls).to include ['rectangle', [[0, 200.0], 80.0, 80.0], {}]
+      expect(flattened_calls).to include ['rectangle', [[0, 200.0], 50.0, 50.0], {}]
+    end
+  end
+
+  describe 'local reference to symbol without a width or height' do
+    let(:svg) do
+      <<~SVG
+        <svg width="200" height="100" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+          <defs>
+            <symbol id="s1" width="50" height="50" viewBox="0 0 10 10" overflow="hidden">
+              <rect width="10" height="10"/>
+            </symbol>
+          </defs>
+          <use xlink:href="#s1"/>
+        </svg>
+      SVG
+    end
+
+    before { element.process }
+
+    it 'sizes the symbol to 100% of the viewport' do
+      expect(flattened_calls).to include ['rectangle', [[0, 100.0], 200.0, 100.0], {}]
+    end
+  end
+
   describe 'missing local reference' do
     let(:svg) do
       <<~SVG

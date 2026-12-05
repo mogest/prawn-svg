@@ -39,14 +39,13 @@ class Prawn::SVG::Elements::Use < Prawn::SVG::Elements::Base
   def process_child_elements
     add_call 'save'
 
-    source = clone_element_source(referenced_element_source)
+    child = referenced_element_class.new(document, referenced_element_source, calls, state.dup)
 
     if referenced_element_class == Prawn::SVG::Elements::Viewport
-      source.attributes['width'] = usable_length(@width) || '100%'
-      source.attributes['height'] = usable_length(@height) || '100%'
+      default = '100%' if referenced_element_source.name == 'symbol'
+      child.size_overrides = { 'width' => usable_length(@width) || default, 'height' => usable_length(@height) || default }.compact
     end
 
-    child = referenced_element_class.new(document, source, calls, state.dup)
     child.process
 
     add_call 'restore'
@@ -57,7 +56,7 @@ class Prawn::SVG::Elements::Use < Prawn::SVG::Elements::Base
   def circular_reference?
     return true if state.use_chain.any? { |element| element.equal?(referenced_element_source) }
 
-    # Referenced elements are shallow copies whose children are the originals, so uses inside them reach their ancestors.
+    # A use nested inside the element it references isn't in the use chain when first reached.
     node = source
     node = node.parent until node.nil? || node.equal?(referenced_element_source)
     node

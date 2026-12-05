@@ -430,12 +430,6 @@ class Prawn::SVG::Elements::Base
     end
   end
 
-  def clone_element_source(source)
-    new_source = source.dup
-    document.element_styles[new_source] = document.element_styles[source]
-    new_source
-  end
-
   def set_display_none
     properties.display = 'none'
     computed_properties.display = 'none'
