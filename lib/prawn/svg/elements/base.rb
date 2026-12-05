@@ -97,6 +97,21 @@ class Prawn::SVG::Elements::Base
     !computed_properties.stroke.none? && state.stroke_width.positive? # rubocop:disable Style/InverseMethods
   end
 
+  # To be strict, we shouldn't treat namespace-less elements as SVG, but for backwards compatibility, and because it
+  # doesn't hurt, we will.  REXML's Element#namespace takes time proportional to the square of the element's depth,
+  # so look for the declaration ourselves.
+  def self.svg_element?(elem)
+    declaration = elem.prefix.empty? ? 'xmlns' : "xmlns:#{elem.prefix}"
+    node = elem
+    while node.is_a?(REXML::Element)
+      node.attributes.each_attribute do |attribute|
+        return [SVG_NAMESPACE, ''].include?(attribute.value) if attribute.expanded_name == declaration
+      end
+      node = node.parent
+    end
+    elem.prefix.empty?
+  end
+
   protected
 
   def parse; end
@@ -213,19 +228,8 @@ class Prawn::SVG::Elements::Base
     end
   end
 
-  # To be strict, we shouldn't treat namespace-less elements as SVG, but for backwards compatibility, and because it
-  # doesn't hurt, we will.  REXML's Element#namespace takes time proportional to the square of the element's depth,
-  # so look for the declaration ourselves.
   def svg_element?(elem)
-    declaration = elem.prefix.empty? ? 'xmlns' : "xmlns:#{elem.prefix}"
-    node = elem
-    while node.is_a?(REXML::Element)
-      node.attributes.each_attribute do |attribute|
-        return [SVG_NAMESPACE, ''].include?(attribute.value) if attribute.expanded_name == declaration
-      end
-      node = node.parent
-    end
-    elem.prefix.empty?
+    self.class.svg_element?(elem)
   end
 
   def apply_calls_from_standard_attributes
@@ -233,8 +237,11 @@ class Prawn::SVG::Elements::Base
     parse_opacity_attributes_and_call
     parse_clip_path_attribute_and_call
     parse_mask_attribute_and_call
-    apply_colors
-    parse_stroke_attributes_and_call
+    # Clip content isn't painted, and paint calls would need q and Q to stop them leaking out of the clip path.
+    unless state.inside_clip_path
+      apply_colors
+      parse_stroke_attributes_and_call
+    end
     apply_drawing_call
   end
 

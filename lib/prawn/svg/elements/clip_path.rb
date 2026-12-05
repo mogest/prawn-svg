@@ -3,7 +3,7 @@ class Prawn::SVG::Elements::ClipPath < Prawn::SVG::Elements::Base
     state.inside_clip_path = true
     # Clip content either becomes a path, where opacity has no effect, or is drawn into a soft mask, which starts
     # fully opaque.
-    state.last_fill_opacity = state.last_stroke_opacity = 1
+    state.opacity = state.last_fill_opacity = state.last_stroke_opacity = 1
     set_display_none
   end
 

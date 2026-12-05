@@ -500,6 +500,12 @@ describe Prawn::SVG::Document do
       expect(document.find_raw_element_by_id('c').name).to eq 'circle'
       expect(document.find_raw_element_by_id('d')).to be_nil
     end
+
+    it 'ignores whitespace around ids' do
+      document = Prawn::SVG::Document.new('<svg><rect id=" a "/></svg>', bounds, options)
+
+      expect(document.find_raw_element_by_id('a').name).to eq 'rect'
+    end
   end
 
   describe '#add_issue' do

@@ -244,6 +244,121 @@ RSpec.describe Prawn::SVG::Attributes::ClipPath do
     end
   end
 
+  describe 'clipPath content' do
+    let(:clip_calls) do
+      flattened_calls.drop_while { |c| c[0] != 'save_graphics_state' }.take_while { |c| c[0] != 'clip' }.map(&:first)
+    end
+
+    context 'with opacity and a hidden child' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <g opacity="0.5">
+              <clipPath id="c">
+                <rect width="10" height="10" opacity="0.5"/>
+                <circle cx="50" cy="50" r="5" visibility="hidden"/>
+              </clipPath>
+            </g>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+          </svg>
+        SVG
+      end
+
+      it 'ignores the opacity, leaves out the hidden child, and builds the path without saving graphics state' do
+        expect(clip_calls).to eq %w[save_graphics_state rectangle]
+      end
+    end
+
+    context 'with painted children' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <clipPath id="c">
+              <rect width="10" height="10" fill="red" stroke="blue" stroke-width="2"/>
+              <circle cx="50" cy="50" r="5" style="fill: #000"/>
+            </clipPath>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+          </svg>
+        SVG
+      end
+
+      it 'builds the path without paint or saving graphics state' do
+        expect(clip_calls).to eq %w[save_graphics_state rectangle circle]
+      end
+    end
+
+    context 'with only hidden children' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <clipPath id="c" visibility="hidden"><rect width="10" height="10"/></clipPath>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+            <circle cx="5" cy="5" r="5"/>
+          </svg>
+        SVG
+      end
+
+      it "doesn't draw the clipped element" do
+        expect(flattened_calls.map(&:first)).not_to include 'rectangle'
+        expect(flattened_calls.map(&:first)).to include 'circle'
+      end
+    end
+
+    context 'with a visible child in a hidden group' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <clipPath id="c">
+              <g visibility="hidden"><rect width="10" height="10" visibility="visible"/></g>
+            </clipPath>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+          </svg>
+        SVG
+      end
+
+      it 'clips to the child without changing opacity' do
+        expect(clip_calls).to eq %w[save_graphics_state rectangle]
+      end
+    end
+
+    context 'with an offset use of empty content' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <defs><g id="r"/></defs>
+            <clipPath id="c">
+              <use href="#r" x="50"/>
+              <rect width="10" height="10"/>
+            </clipPath>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+          </svg>
+        SVG
+      end
+
+      it 'keeps the saves that scope the offset' do
+        expect(clip_calls).to eq %w[save_graphics_state save translate save restore restore save rectangle restore]
+      end
+    end
+
+    context 'with a transformed child' do
+      let(:svg) do
+        <<~SVG
+          <svg width="200" height="200">
+            <clipPath id="c">
+              <rect width="10" height="10"/>
+              <rect width="10" height="10" transform="rotate(10)"/>
+            </clipPath>
+            <rect width="200" height="200" clip-path="url(#c)"/>
+          </svg>
+        SVG
+      end
+
+      it 'keeps the saves that scope the transform' do
+        expect(clip_calls).to eq %w[save_graphics_state save rectangle restore save transformation_matrix rectangle restore]
+      end
+    end
+  end
+
   describe 'a clipPath with objectBoundingBox units that references itself' do
     let(:svg) do
       <<~SVG

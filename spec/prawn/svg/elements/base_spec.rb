@@ -265,6 +265,21 @@ describe Prawn::SVG::Elements::Base do
       end
     end
 
+    context 'with a hidden tspan inside clip path text' do
+      let(:svg) do
+        '<svg><clipPath id="c"><text>a<tspan visibility="hidden">b</tspan>c</text></clipPath><rect width="10" height="10" clip-path="url(#c)"/></svg>'
+      end
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls) }
+
+      it 'keeps the tspan so it takes up space' do
+        element.process
+
+        text = flatten_calls(element.base_calls).find { |call| call.first == 'svg:render' }[1].first
+        tspan = text.instance_variable_get(:@root_component).children.grep(Prawn::SVG::Elements::TextComponent).first
+        expect(flatten_calls(tspan.base_calls)).to include ['transparent', [0, 0], {}]
+      end
+    end
+
     context 'with a color that has an alpha in CMYK mode' do
       let(:svg) { '<svg><rect width="10" height="10" fill="rgba(255, 0, 0, 0.5)"/></svg>' }
       let(:document) { Prawn::SVG::Document.new(svg, [800, 600], { color_mode: :cmyk }) }

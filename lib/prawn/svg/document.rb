@@ -118,7 +118,7 @@ class Prawn::SVG::Document
     @raw_elements_by_id ||= {}.tap do |index|
       stack = [root]
       while (element = stack.pop)
-        element_id = element.attributes['id']
+        element_id = element.attributes['id']&.strip
         index[element_id] ||= element if element_id
         stack.concat(element.children.grep(REXML::Element).reverse)
       end

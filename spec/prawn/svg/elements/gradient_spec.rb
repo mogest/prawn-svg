@@ -297,6 +297,21 @@ describe Prawn::SVG::Elements::Gradient do
     end
   end
 
+  describe 'a gradient in another namespace referenced before it is defined' do
+    let(:svg) do
+      <<-SVG
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:x">
+          <rect width="10" height="10" fill="url(#flag)"/>
+          <x:linearGradient id="flag"><stop offset="0" stop-color="green"/></x:linearGradient>
+        </svg>
+      SVG
+    end
+
+    it 'is not found' do
+      expect(element).to be_nil
+    end
+  end
+
   describe 'stops with lengths, and other children' do
     let(:svg) do
       <<-SVG

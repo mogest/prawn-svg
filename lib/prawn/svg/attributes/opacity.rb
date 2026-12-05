@@ -10,7 +10,15 @@ module Prawn::SVG::Attributes::Opacity
     #
     # opacity and fill/stroke opacity can both be applied to the same element, and they multiply together.
 
-    opacity = computed_properties.opacity&.to_f&.clamp(0, 1)
+    # Clip shapes are only geometry, so a hidden one has to be left out. Clip text is drawn into a soft mask, so
+    # it's handled below.
+    if state.inside_clip_path && !is_a?(Prawn::SVG::Elements::DirectRenderBase)
+      raise Prawn::SVG::Elements::Base::SkipElementQuietly if drawable? && computed_properties.visibility != 'visible'
+
+      return
+    end
+
+    opacity = computed_properties.opacity&.to_f&.clamp(0, 1) unless state.inside_clip_path
     fill_opacity = paint_opacity(computed_properties.fill_opacity, computed_properties.fill)
     stroke_opacity = paint_opacity(computed_properties.stroke_opacity, computed_properties.stroke)
 

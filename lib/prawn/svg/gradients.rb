@@ -73,7 +73,7 @@ module Prawn::SVG
     end
 
     def gradient_element?(raw_element)
-      return false if raw_element.nil? || raw_element.name.nil?
+      return false if raw_element.nil? || raw_element.name.nil? || !Elements::Base.svg_element?(raw_element)
 
       PAINT_SERVER_CLASSES.include?(Elements::TAG_CLASS_MAPPING[raw_element.name.to_sym])
     end
