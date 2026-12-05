@@ -3,7 +3,8 @@ require 'spec_helper'
 describe Prawn::SVG::Elements::Path do
   let(:source) { double(name: 'path', attributes: {}) }
   let(:state) { Prawn::SVG::State.new }
-  let(:path) { Prawn::SVG::Elements::Path.new(nil, source, [], state) }
+  let(:document) { double(add_issue: nil) }
+  let(:path) { Prawn::SVG::Elements::Path.new(document, source, [], state) }
 
   before do
     allow(path).to receive(:attributes).and_return('d' => d)
@@ -57,6 +58,7 @@ describe Prawn::SVG::Elements::Path do
         path.parse
 
         expect(calls).to eq [['M', [[0, 0]]], ['L', [[1, 1]]], ['Z', []]]
+        expect(document).to have_received(:add_issue).with(:invalid, /Invalid path data/)
       end
     end
 
@@ -69,6 +71,7 @@ describe Prawn::SVG::Elements::Path do
         path.parse
 
         expect(calls).to eq [['M', [[1, 2]]], ['L', [[3, 4]]]]
+        expect(document).to have_received(:add_issue).with(:invalid, /Invalid path data/)
       end
     end
 
@@ -92,16 +95,50 @@ describe Prawn::SVG::Elements::Path do
     context 'with a path with invalid characters' do
       let(:d) { 'M 10 % 20' }
 
-      it 'raises' do
-        expect { path.parse }.to raise_error(Prawn::SVG::Elements::Base::SkipElementError)
+      it 'renders nothing and adds an issue' do
+        path.parse
+        expect(path.commands).to eq []
+        expect(document).to have_received(:add_issue).with(:invalid, /Invalid path data/)
       end
     end
 
     context 'with a path with numerical data before a command letter' do
-      let(:d) { 'M 10 % 20' }
+      let(:d) { '10 M 20 30' }
 
-      it 'raises' do
-        expect { path.parse }.to raise_error(Prawn::SVG::Elements::Base::SkipElementError)
+      it 'renders nothing and adds an issue' do
+        path.parse
+        expect(path.commands).to eq []
+        expect(document).to have_received(:add_issue).with(:invalid, /Invalid path data/)
+      end
+    end
+
+    move = Prawn::SVG::Pathable::Move.new([0, 0])
+    line = Prawn::SVG::Pathable::Line
+    close = Prawn::SVG::Pathable::Close.new([0, 0])
+    {
+      'M0 0 L10 10 #' => [move, line.new([10, 10])],
+      'M0 0 L5 5 Z,'  => [move, line.new([5, 5]), close],
+      'M0 0 L5 5 Z1'  => [move, line.new([5, 5]), close],
+      'M0 0 L5 5 6'   => [move, line.new([5, 5])],
+      'M0 0 L5'       => [move]
+    }.each do |data, expected|
+      context "with invalid path data #{data.inspect}" do
+        let(:d) { data }
+
+        it 'renders up to the error and adds an issue' do
+          path.parse
+          expect(path.commands).to eq expected
+          expect(document).to have_received(:add_issue).with(:invalid, /Invalid path data/)
+        end
+      end
+    end
+
+    context 'with valid path data' do
+      let(:d) { 'M0 0 L5 5 Z ' }
+
+      it 'does not add an issue' do
+        path.parse
+        expect(document).not_to have_received(:add_issue)
       end
     end
   end
@@ -320,6 +357,42 @@ describe Prawn::SVG::Elements::Path do
       let(:d) { 'M 100 200 A 0 10 0 0 1 200 200' }
 
       it 'substitutes a line_to' do
+        expect(subject).to eq [
+          Prawn::SVG::Elements::Path::Move.new([100.0, 200.0]),
+          Prawn::SVG::Elements::Path::Line.new([200.0, 200.0])
+        ]
+      end
+    end
+
+    context 'with an rx and ry of 0' do
+      let(:d) { 'M 100 200 A 0 0 0 0 1 200 200' }
+
+      it 'substitutes a line_to' do
+        expect(subject).to eq [
+          Prawn::SVG::Elements::Path::Move.new([100.0, 200.0]),
+          Prawn::SVG::Elements::Path::Line.new([200.0, 200.0])
+        ]
+      end
+    end
+
+    context 'with an implicit arc following an rx of 0' do
+      let(:d) { 'M0 0 A0 0 0 0 1 50 50 20 20 0 0 1 100 100' }
+
+      it 'substitutes a line_to and then draws the arc' do
+        expect(subject.length).to be > 2
+        expect(subject[0..1]).to eq [
+          Prawn::SVG::Elements::Path::Move.new([0.0, 0.0]),
+          Prawn::SVG::Elements::Path::Line.new([50.0, 50.0])
+        ]
+        expect(subject[2..]).to all(be_a(Prawn::SVG::Elements::Path::Curve))
+        expect(subject.last.destination).to eq [100.0, 100.0]
+      end
+    end
+
+    context 'with an implicit arc following an identical start and end point' do
+      let(:d) { 'M 100 200 A 30 30 0 0 1 100 200 0 10 0 0 1 200 200' }
+
+      it 'omits the first arc and draws the second' do
         expect(subject).to eq [
           Prawn::SVG::Elements::Path::Move.new([100.0, 200.0]),
           Prawn::SVG::Elements::Path::Line.new([200.0, 200.0])

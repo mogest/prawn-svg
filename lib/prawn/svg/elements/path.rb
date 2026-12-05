@@ -38,26 +38,12 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
 
     data = attributes['d'].gsub(/#{OUTSIDE_SPACE_REGEXP}$/, '')
 
-    matched_commands = match_all(data, COMMAND_REGEXP)
-    raise SkipElementError, 'Invalid/unsupported syntax for SVG path data' if matched_commands.nil?
+    matched_commands, remainder = match_all(data, COMMAND_REGEXP)
 
     raise SkipElementError, 'Path data must begin with a moveto' unless matched_commands.empty? || matched_commands[0][0].upcase == 'M'
 
-    matched_commands.each do |(command, parameters)|
-      if command.upcase == 'Z'
-        parse_path_command(command, [])
-        break unless parameters.empty?
-
-        next
-      end
-
-      regexp = COMMAND_MATCH_MAP[command.upcase] or break
-      matched_values = match_all(parameters, regexp) or break
-      values = matched_values.map { |value| value.map { |number| Prawn::SVG::Number.parse(number.chomp('.')) } }
-      break if values.empty? || values.flatten.include?(nil)
-
-      parse_path_command(command, values)
-    end
+    valid = matched_commands.all? { |command, parameters| parse_command(command, parameters) }
+    add_issue(:invalid, 'Invalid path data; rendering the path up to the error') unless valid && remainder.empty?
   end
 
   def apply
@@ -66,6 +52,25 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
   end
 
   protected
+
+  # Returns false if the command's parameters are invalid, after parsing as much of the command as possible
+  def parse_command(command, parameters)
+    if command.upcase == 'Z'
+      parse_path_command(command, [])
+      return parameters.empty?
+    end
+
+    regexp = COMMAND_MATCH_MAP[command.upcase] or return false
+    matched_values, remainder = match_all(parameters, regexp)
+    values = matched_values
+             .map { |value| value.map { |number| Prawn::SVG::Number.parse(number.chomp('.')) } }
+             .take_while { |value| !value.include?(nil) }
+    return false if values.empty?
+
+    valid = values.length == matched_values.length && remainder.empty?
+    parse_path_command(command, values)
+    valid
+  end
 
   def parse_path_command(command, values)
     upcase_command = command.upcase
@@ -193,8 +198,6 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
 
         x1, y1 = @last_point
 
-        return if rx.zero? && ry.zero?
-
         if relative
           x2 += x1
           y2 += y1
@@ -206,12 +209,12 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
         phi = (phi % 360) * 2 * Math::PI / 360.0
 
         # F.6.2: If the endpoints (x1, y1) and (x2, y2) are identical, then this is equivalent to omitting the elliptical arc segment entirely.
-        return if within_float_delta?(x1, x2) && within_float_delta?(y1, y2)
+        next if within_float_delta?(x1, x2) && within_float_delta?(y1, y2)
 
         # F.6.2: If rx = 0 or ry = 0 then this arc is treated as a straight line segment (a "lineto") joining the endpoints.
         if within_float_delta?(rx, 0) || within_float_delta?(ry, 0)
           push_command Prawn::SVG::Pathable::Line.new([x2, y2])
-          return
+          next
         end
 
         # We need to get the center co-ordinates, as well as the angles from the X axis to the start and end
@@ -280,15 +283,14 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
     (a - b).abs < FLOAT_ERROR_DELTA
   end
 
-  # regexp must start with ^
+  # regexp must start with ^.  Returns the captures of each match and the unmatched remainder of the string.
   def match_all(string, regexp)
     result = []
-    while string != ''
-      matches = string.match(regexp) or return
+    while string != '' && (matches = string.match(regexp))
       result << matches.captures
       string = matches.post_match
     end
-    result
+    [result, string]
   end
 
   def push_command(command)
