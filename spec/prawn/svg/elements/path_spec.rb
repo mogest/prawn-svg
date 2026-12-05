@@ -116,11 +116,13 @@ describe Prawn::SVG::Elements::Path do
     line = Prawn::SVG::Pathable::Line
     close = Prawn::SVG::Pathable::Close.new([0, 0])
     {
-      'M0 0 L10 10 #' => [move, line.new([10, 10])],
-      'M0 0 L5 5 Z,'  => [move, line.new([5, 5]), close],
-      'M0 0 L5 5 Z1'  => [move, line.new([5, 5]), close],
-      'M0 0 L5 5 6'   => [move, line.new([5, 5])],
-      'M0 0 L5'       => [move]
+      'M0 0 L10 10 #'                      => [move, line.new([10, 10])],
+      'M0 0 L5 5 Z,'                       => [move, line.new([5, 5]), close],
+      'M0 0 L5 5 Z1'                       => [move, line.new([5, 5]), close],
+      'M0 0 L5 5 6'                        => [move, line.new([5, 5])],
+      'M0 0 L5'                            => [move],
+      "M0 0 L5 5 #\nL6 6"                  => [move, line.new([5, 5])],
+      "M0 0 A1 1 0 2 1 5 5\n1 1 0 0 1 6 6" => [move]
     }.each do |data, expected|
       context "with invalid path data #{data.inspect}" do
         let(:d) { data }

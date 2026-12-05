@@ -24,6 +24,15 @@ describe Prawn::SVG::Elements::Gradient do
     end
   end
 
+  describe 'an id with surrounding whitespace' do
+    let(:svg) { '<linearGradient id=" flag "><stop offset="0" stop-color="red"/></linearGradient>' }
+
+    it 'is stored under the stripped id' do
+      expect(element).to be_a Prawn::SVG::Elements::Gradient
+      expect(document.gradients['flag']).to be element
+    end
+  end
+
   describe 'object bounding box with linear gradient' do
     let(:svg) do
       <<-SVG

@@ -19,6 +19,26 @@ describe Prawn::SVG::Elements::TextPath do
     element.render(prawn, renderer)
   end
 
+  describe 'inside a clip path' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 10,50 L 310,50"/></defs>
+          <text stroke="red"><textPath href="#mypath">Hello</textPath></text>
+        </svg>
+      SVG
+    end
+    let(:element) { Prawn::SVG::Elements::Text.new(document, document.root.elements[2], [], fake_state.tap { |state| state.inside_clip_path = true }) }
+
+    it 'fills the text in white' do
+      allow(prawn).to receive(:text_rendering_mode).and_call_original
+      expect(prawn).to receive(:fill_color).with('ffffff').and_call_original
+      expect(prawn).not_to receive(:text_rendering_mode).with(:fill_stroke)
+
+      process_and_render
+    end
+  end
+
   describe 'text along a straight horizontal path' do
     let(:svg) do
       <<~SVG

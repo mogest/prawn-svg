@@ -19,6 +19,7 @@ class Prawn::SVG::Elements::DirectRenderBase < Prawn::SVG::Elements::Base
     parse_standard_attributes
     parse
     apply_calls_from_standard_attributes
+    apply
     @parent_calls << ['svg:render', [self], {}, []] unless computed_properties.display == 'none'
   rescue SkipElementQuietly
   rescue SkipElementError => e

@@ -26,7 +26,10 @@ module Prawn::SVG
       @length_adjust = attributes['lengthAdjust']
 
       @font, @fallback_fonts = select_fonts
+    end
 
+    # Children are built after this element's standard attributes are applied, so they inherit its stroke width and opacity.
+    def apply
       @children = svg_text_children.flat_map do |child|
         if child.node_type == :text
           build_text_node(child)
@@ -46,6 +49,22 @@ module Prawn::SVG
             []
           end
         end
+      end
+    end
+
+    def text_rendering_mode
+      return :fill if inside_clip_path
+
+      fill = !computed_properties.fill.none? # rubocop:disable Style/InverseMethods
+
+      if fill && stroked?
+        :fill_stroke
+      elsif fill
+        :fill
+      elsif stroked?
+        :stroke
+      else
+        :invisible
       end
     end
 

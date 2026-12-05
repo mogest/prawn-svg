@@ -6,13 +6,13 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
   OUTSIDE_SPACE_REGEXP = /[ \t\r\n]*/.freeze
   INSIDE_REGEXP = /#{INSIDE_SPACE_REGEXP}(?>([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:(?<=[0-9])[eE][+-]?[0-9]+)?))/.freeze
   FLAG_REGEXP = /#{INSIDE_SPACE_REGEXP}([01])/.freeze
-  COMMAND_REGEXP = /^#{OUTSIDE_SPACE_REGEXP}([A-Za-z])((?:#{INSIDE_REGEXP})*)#{OUTSIDE_SPACE_REGEXP}/.freeze
+  COMMAND_REGEXP = /\A#{OUTSIDE_SPACE_REGEXP}([A-Za-z])((?:#{INSIDE_REGEXP})*)#{OUTSIDE_SPACE_REGEXP}/.freeze
 
-  A_PARAMETERS_REGEXP = /^#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{FLAG_REGEXP}#{FLAG_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
-  ONE_PARAMETER_REGEXP = /^#{INSIDE_REGEXP}/.freeze
-  TWO_PARAMETER_REGEXP = /^#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
-  FOUR_PARAMETER_REGEXP = /^#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
-  SIX_PARAMETER_REGEXP = /^#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
+  A_PARAMETERS_REGEXP = /\A#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{FLAG_REGEXP}#{FLAG_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
+  ONE_PARAMETER_REGEXP = /\A#{INSIDE_REGEXP}/.freeze
+  TWO_PARAMETER_REGEXP = /\A#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
+  FOUR_PARAMETER_REGEXP = /\A#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
+  SIX_PARAMETER_REGEXP = /\A#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}#{INSIDE_REGEXP}/.freeze
 
   COMMAND_MATCH_MAP = {
     'A' => A_PARAMETERS_REGEXP,
@@ -283,7 +283,7 @@ class Prawn::SVG::Elements::Path < Prawn::SVG::Elements::Base
     (a - b).abs < FLOAT_ERROR_DELTA
   end
 
-  # regexp must start with ^.  Returns the captures of each match and the unmatched remainder of the string.
+  # regexp must start with \A.  Returns the captures of each match and the unmatched remainder of the string.
   def match_all(string, regexp)
     result = []
     while string != '' && (matches = string.match(regexp))

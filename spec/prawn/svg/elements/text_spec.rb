@@ -403,7 +403,7 @@ describe Prawn::SVG::Elements::Text do
     end
 
     context 'with a zero stroke width' do
-      let(:svg) { '<text stroke="red" stroke-width="0">filled</text>' }
+      let(:svg) { '<text stroke="red" stroke-width="0">filled <tspan>child</tspan></text>' }
 
       it 'only fills' do
         element.process
@@ -411,6 +411,33 @@ describe Prawn::SVG::Elements::Text do
         allow(prawn).to receive(:text_rendering_mode).and_call_original
         expect(prawn).to receive(:text_rendering_mode).with(:fill).at_least(:once).and_call_original
         expect(prawn).not_to receive(:text_rendering_mode).with(:fill_stroke)
+
+        element.render(prawn, renderer)
+      end
+    end
+
+    context 'with a stroke width on the text overriding an inherited zero width' do
+      let(:svg) { '<text stroke="red" stroke-width="2">stroked <tspan>child</tspan></text>' }
+      let(:element) { Prawn::SVG::Elements::Text.new(document, document.root, [], fake_state.tap { |state| state.stroke_width = 0 }) }
+
+      it 'strokes the children too' do
+        element.process
+
+        allow(prawn).to receive(:text_rendering_mode).and_call_original
+        expect(prawn).not_to receive(:text_rendering_mode).with(:fill)
+
+        element.render(prawn, renderer)
+      end
+    end
+
+    context 'with a fill opacity on the text and a different one on a child' do
+      let(:svg) { '<text fill-opacity="0.5">half <tspan fill-opacity="1">full</tspan></text>' }
+
+      it 'draws the child at its own opacity' do
+        element.process
+
+        allow(prawn).to receive(:transparent).and_call_original
+        expect(prawn).to receive(:transparent).with(1, 1).and_call_original
 
         element.render(prawn, renderer)
       end

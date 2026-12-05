@@ -88,9 +88,7 @@ module Prawn::SVG
           draw_opts = { size: size, at: [px, py + (y_offset || 0)] }
           draw_opts[:rotate] = -angle
 
-          render_mode = calculate_text_rendering_mode(text_node.component)
-
-          prawn.text_rendering_mode(render_mode) do
+          prawn.text_rendering_mode(text_node.component.text_rendering_mode) do
             text_node.render_text_directly(prawn, char, runs(fonts[i], char), draw_opts)
           end
 
@@ -126,21 +124,6 @@ module Prawn::SVG
     # Text in the primary font is drawn without runs, which are slower.
     def runs(font, text)
       [[font, text]] if font
-    end
-
-    def calculate_text_rendering_mode(component)
-      fill = !component.computed_properties.fill.none? # rubocop:disable Style/InverseMethods
-      stroke = component.stroked?
-
-      if fill && stroke
-        :fill_stroke
-      elsif fill
-        :fill
-      elsif stroke
-        :stroke
-      else
-        :invisible
-      end
     end
 
     def load_later_path(id)

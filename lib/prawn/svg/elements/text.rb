@@ -27,6 +27,9 @@ module Prawn::SVG
 
       @root_component.lay_out(prawn)
 
+      # Clip text is drawn into a soft mask, where white marks the clipping region.
+      prawn.fill_color('ffffff') if @root_component.inside_clip_path
+
       translate_x =
         case @root_component.computed_properties.text_anchor
         when 'middle'

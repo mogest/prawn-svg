@@ -154,15 +154,11 @@ module Prawn::SVG
             ((chunk.fixed_width - chunk.base_width) / (chunk.text.length - (parent_spacing ? 0 : 1))) + (component.kerning_pixels || 0) + (component.letter_spacing_pixels || 0)
           end
 
-        # Inside clip paths, text renders white in a soft mask to define the
-        # clipping region. Override any fill color from the SVG element.
-        prawn.fill_color('ffffff') if component.inside_clip_path
-
         combined_spacing = spacing || combined_kerning_and_letter_spacing
         prawn.horizontal_text_scaling(scaling) do
           prawn.character_spacing(combined_spacing || prawn.character_spacing) do
             prawn.word_spacing(component.word_spacing_pixels || prawn.word_spacing) do
-              prawn.text_rendering_mode(calculate_text_rendering_mode) do
+              prawn.text_rendering_mode(component.text_rendering_mode) do
                 render_text_directly(prawn, chunk.text, chunk.font_runs, opts)
               end
             end
@@ -298,23 +294,6 @@ module Prawn::SVG
         kerning + letter
       else
         kerning || letter
-      end
-    end
-
-    def calculate_text_rendering_mode
-      return :fill if component.inside_clip_path
-
-      fill = !component.computed_properties.fill.none? # rubocop:disable Style/InverseMethods
-      stroke = component.stroked?
-
-      if fill && stroke
-        :fill_stroke
-      elsif fill
-        :fill
-      elsif stroke
-        :stroke
-      else
-        :invisible
       end
     end
   end

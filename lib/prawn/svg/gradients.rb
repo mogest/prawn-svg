@@ -16,7 +16,7 @@ module Prawn::SVG
 
     # The first definition of an id wins, including one resolved early because it was referenced before it was defined.
     def []=(id, gradient)
-      @gradients_by_id[id] ||= gradient
+      @gradients_by_id[id.strip] ||= gradient
     end
 
     private
