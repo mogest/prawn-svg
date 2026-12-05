@@ -42,7 +42,7 @@ class Prawn::SVG::Elements::Use < Prawn::SVG::Elements::Base
     child = referenced_element_class.new(document, referenced_element_source, calls, state.dup)
 
     if referenced_element_class == Prawn::SVG::Elements::Viewport
-      child.size_overrides = { 'width' => usable_length(@width), 'height' => usable_length(@height) }.compact
+      child.size_overrides = { 'width' => @width, 'height' => @height }
     end
 
     child.process
@@ -59,10 +59,6 @@ class Prawn::SVG::Elements::Use < Prawn::SVG::Elements::Base
     node = source
     node = node.parent until node.nil? || node.equal?(referenced_element_source)
     node
-  end
-
-  def usable_length(value)
-    value if value && Prawn::SVG::AttributeValue.valid?(:length, value)
   end
 
   def resolve_local_reference(id)
