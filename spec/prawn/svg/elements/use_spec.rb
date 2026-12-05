@@ -142,27 +142,6 @@ describe Prawn::SVG::Elements::Use do
     end
   end
 
-  describe 'local reference to symbol without a width or height' do
-    let(:svg) do
-      <<~SVG
-        <svg width="200" height="100" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-          <defs>
-            <symbol id="s1" width="50" height="50" viewBox="0 0 10 10" overflow="hidden">
-              <rect width="10" height="10"/>
-            </symbol>
-          </defs>
-          <use xlink:href="#s1"/>
-        </svg>
-      SVG
-    end
-
-    before { element.process }
-
-    it 'sizes the symbol to 100% of the viewport' do
-      expect(flattened_calls).to include ['rectangle', [[0, 100.0], 200.0, 100.0], {}]
-    end
-  end
-
   describe 'missing local reference' do
     let(:svg) do
       <<~SVG

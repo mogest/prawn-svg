@@ -42,8 +42,7 @@ class Prawn::SVG::Elements::Use < Prawn::SVG::Elements::Base
     child = referenced_element_class.new(document, referenced_element_source, calls, state.dup)
 
     if referenced_element_class == Prawn::SVG::Elements::Viewport
-      default = '100%' if referenced_element_source.name == 'symbol'
-      child.size_overrides = { 'width' => usable_length(@width) || default, 'height' => usable_length(@height) || default }.compact
+      child.size_overrides = { 'width' => usable_length(@width), 'height' => usable_length(@height) }.compact
     end
 
     child.process
