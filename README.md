@@ -188,10 +188,10 @@ prawn-svg supports almost all of the full SVG 1.1 specification:
  - colors: CSS Color Level 3 (HTML standard names, `transparent`, `#xxx`, `#xxxxxx`, `rgb()`, `rgba()`, `hsl()`,
    `hsla()`, with alpha), and also the non-standard `device-cmyk(1, 2, 3, 4)` for CMYK colors
 
- - measurements specified in `pt`, `cm`, `dm`, `ft`, `in`, `m`, `mm`, `yd`, `pc`, `%`
+ - measurements specified in `px`, `pt`, `pc`, `in`, `cm`, `mm`, `em`, `rem`, `ex`, `%`
 
  - fonts: generic CSS fonts, built-in PDF fonts, and any TTF or TTC fonts in your fonts path, specified in any of
-   the measurements above plus `em` or `rem`
+   the measurements above
 
  - `@font-face` in `<style>` blocks: `url()` sources (TTF/OTF formats) and `local()` references, with `font-weight`,
    `font-style` and `font-stretch` descriptors.  Font loading is subject to the `web_requests` and

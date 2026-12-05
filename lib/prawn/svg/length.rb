@@ -28,7 +28,7 @@ module Prawn::SVG
       when :ex
         value * (font_size / 2.0) # we don't have access to the x-height, so this is an approximation approved by the CSS spec
       when :pc
-        value * 15 # according to http://www.w3.org/TR/SVG11/coords.html
+        value * 12
       when :in
         value * 72
       when :cm

@@ -73,7 +73,7 @@ describe Prawn::SVG::Length do
     end
 
     it 'converts a pc-unit length to pixels' do
-      expect(described_class.new(2.5, :pc).to_pixels(nil, 12)).to eq(37.5)
+      expect(described_class.new(2.5, :pc).to_pixels(nil, 12)).to eq(30)
     end
 
     it 'converts a in-unit length to pixels' do

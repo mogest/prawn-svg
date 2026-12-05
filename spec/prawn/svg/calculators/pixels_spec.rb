@@ -38,7 +38,7 @@ describe Prawn::SVG::Calculators::Pixels do
       expect(subject.pixels('32px')).to eq 32.0
       expect(subject.pixels('32pt')).to eq 32.0
       expect(subject.pixels('32in')).to eq 32.0 * 72
-      expect(subject.pixels('32pc')).to eq 32.0 * 15
+      expect(subject.pixels('32pc')).to eq 32.0 * 12
       expect(subject.pixels('4em')).to eq 4 * 16
       expect(subject.pixels('4ex')).to eq 4 * 8
       expect(subject.pixels('32mm')).to be_within(0.0001).of(32 * 72 * 0.0393700787)
