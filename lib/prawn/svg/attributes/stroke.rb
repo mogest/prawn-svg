@@ -21,30 +21,17 @@ module Prawn::SVG::Attributes::Stroke
       add_call('miter_limit', miterlimit)
     end
 
-    if (dasharray = properties.stroke_dasharray)
-      case dasharray
-      when 'inherit'
-        # don't do anything
-      when 'none'
-        add_call('undash')
-      when Array
-        dasharray *= 2 if dasharray.length.odd?
-        values = dasharray.map { |value| pixels(value) }
+    # A dashoffset on its own re-applies the inherited dasharray with the new offset
+    return unless properties.stroke_dasharray || properties.stroke_dashoffset
 
-        if values.inject(0) { |a, b| a + b }.zero?
-          add_call('undash')
-        else
-          options = {}
-          offset = computed_properties.stroke_dashoffset
-          if offset && offset != 0 && offset != 'inherit'
-            phase = pixels(offset)
-            options[:phase] = phase unless phase.zero?
-          end
-          add_call('dash', values, **options)
-        end
-      else
-        raise "Unknown dasharray value: #{dasharray.inspect}"
-      end
+    dasharray = computed_properties.stroke_dasharray
+    values = dasharray == 'none' ? [] : dasharray.map { |value| pixels(value) }
+    values *= 2 if values.length.odd?
+
+    if values.sum.zero?
+      add_call('undash')
+    else
+      add_call('dash', values, phase: pixels(computed_properties.stroke_dashoffset))
     end
   end
 end

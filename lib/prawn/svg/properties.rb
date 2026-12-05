@@ -175,9 +175,9 @@ module Prawn::SVG
       self
     end
 
-    def self.known?(name)
-      name = name.to_s.downcase
-      PROPERTIES.key?(name) || SHORTHANDS.include?(name)
+    # Presentation attribute names are case-sensitive, unlike CSS property names
+    def self.presentation_attribute?(name)
+      PROPERTIES.key?(name) || SHORTHANDS.include?(name) || OTHER_PRESENTATION_ATTRIBUTES.include?(name)
     end
 
     # The issue category for a property that Properties doesn't know: nil if it has no effect,
@@ -349,9 +349,10 @@ module Prawn::SVG
       when :funciri
         FuncIRI.parse(value)
       when :dasharray
-        value.split(Prawn::SVG::Elements::COMMA_WSP_REGEXP).map do |value|
+        values = value.split(Prawn::SVG::Elements::COMMA_WSP_REGEXP).map do |value|
           Length.parse(value, positive_only: true) || Percentage.parse(value, positive_only: true) || break
         end
+        values unless values&.empty?
       when :number
         Number.parse(value)
       when :length

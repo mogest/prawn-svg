@@ -296,7 +296,7 @@ class Prawn::SVG::Elements::Base
 
     # Apply presentation attributes, and set attributes that aren't presentation attributes
     source.attributes.each do |name, value|
-      if Prawn::SVG::Properties.known?(name) || Prawn::SVG::Properties::OTHER_PRESENTATION_ATTRIBUTES.include?(name)
+      if Prawn::SVG::Properties.presentation_attribute?(name)
         set_property(name, value)
       else
         @attributes[name] = value

@@ -31,20 +31,20 @@ RSpec.describe Prawn::SVG::Attributes::Stroke do
     context 'with zero dashoffset' do
       let(:svg) { '<line x1="0" y1="0" x2="100" y2="0" stroke="black" stroke-dasharray="10,5" stroke-dashoffset="0"/>' }
 
-      it 'does not pass phase option' do
+      it 'passes a zero phase' do
         subject.process
         dash_call = subject.base_calls.detect { |c| c[0] == 'dash' }
-        expect(dash_call).to eq ['dash', [[10.0, 5.0]], {}, []]
+        expect(dash_call).to eq ['dash', [[10.0, 5.0]], { phase: 0.0 }, []]
       end
     end
 
     context 'with no dashoffset specified' do
       let(:svg) { '<line x1="0" y1="0" x2="100" y2="0" stroke="black" stroke-dasharray="10,5"/>' }
 
-      it 'does not pass phase option' do
+      it 'passes a zero phase' do
         subject.process
         dash_call = subject.base_calls.detect { |c| c[0] == 'dash' }
-        expect(dash_call).to eq ['dash', [[10.0, 5.0]], {}, []]
+        expect(dash_call).to eq ['dash', [[10.0, 5.0]], { phase: 0.0 }, []]
       end
     end
 
@@ -76,7 +76,18 @@ RSpec.describe Prawn::SVG::Attributes::Stroke do
       it 'uses the child zero offset, not the parent offset' do
         element.process
         dash_call = flatten_calls(element.base_calls).detect { |c| c[0] == 'dash' }
-        expect(dash_call).to eq ['dash', [[10.0, 5.0]], {}]
+        expect(dash_call).to eq ['dash', [[10.0, 5.0]], { phase: 0.0 }]
+      end
+    end
+
+    context 'with a dashoffset on a child that inherits its dasharray' do
+      let(:svg) { '<g stroke-dasharray="10,5"><line x1="0" y1="0" x2="100" y2="0" stroke="black" stroke-dashoffset="3"/></g>' }
+      let(:element) { Prawn::SVG::Elements::Container.new(document, document.root, [], fake_state) }
+
+      it 'dashes the child with its own offset' do
+        element.process
+        dash_calls = flatten_calls(element.base_calls).select { |c| c[0] == 'dash' }
+        expect(dash_calls).to eq [['dash', [[10.0, 5.0]], { phase: 0.0 }], ['dash', [[10.0, 5.0]], { phase: 3.0 }]]
       end
     end
   end
@@ -125,6 +136,16 @@ RSpec.describe Prawn::SVG::Attributes::Stroke do
   end
 
   describe 'stroke-dasharray' do
+    context 'with an empty value' do
+      let(:svg) { '<g stroke-dasharray="10,5"><line x1="0" y1="0" x2="100" y2="0" stroke="black" stroke-dasharray=""/></g>' }
+      let(:element) { Prawn::SVG::Elements::Container.new(document, document.root, [], fake_state) }
+
+      it 'ignores the value and keeps the inherited dasharray' do
+        element.process
+        expect(flatten_calls(element.base_calls).map(&:first)).not_to include 'undash'
+      end
+    end
+
     context 'with a negative value' do
       let(:svg) { '<line x1="0" y1="0" x2="100" y2="0" stroke="black" stroke-dasharray="10,-5"/>' }
 

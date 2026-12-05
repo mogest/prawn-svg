@@ -223,7 +223,7 @@ direction and unicode-bidi are not supported.
 
 Features that will probably never be supported because either they don't make sense for PDF, they were deprecated
 in SVG 2, and/or they are rarely used: filters, SVG fonts, altGlyph, font-size-adjust, glyph-orientation, rendering
-hints, ICC color profiles, color-interpolation, enable-background, deprecated CSS clip, @media.
+hints, ICC color profiles, CSS2 system colors, color-interpolation, enable-background, deprecated CSS clip, @media.
 
 ## Issues
 

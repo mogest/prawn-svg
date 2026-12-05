@@ -209,12 +209,13 @@ RSpec.describe Prawn::SVG::Properties do
     end
   end
 
-  describe '.known?' do
-    it 'is true for properties and shorthands, in any case' do
-      expect(described_class.known?('Fill')).to be true
-      expect(described_class.known?('font')).to be true
-      expect(described_class.known?('marker')).to be true
-      expect(described_class.known?('filter')).to be false
+  describe '.presentation_attribute?' do
+    it 'is true for properties, shorthands and other presentation attributes, case-sensitively' do
+      expect(described_class.presentation_attribute?('fill')).to be true
+      expect(described_class.presentation_attribute?('Fill')).to be false
+      expect(described_class.presentation_attribute?('font')).to be true
+      expect(described_class.presentation_attribute?('filter')).to be true
+      expect(described_class.presentation_attribute?('x')).to be false
     end
   end
 

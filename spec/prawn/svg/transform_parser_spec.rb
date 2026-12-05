@@ -78,6 +78,11 @@ RSpec.describe Prawn::SVG::TransformParser do
     it { is_expected.to eq Matrix[[1, 0, 10.0], [0, 1, -20.0], [0, 0, 1.0]] }
   end
 
+  context 'with whitespace before the bracket' do
+    let(:transform) { 'translate (10 20)' }
+    it { is_expected.to eq Matrix[[1, 0, 10.0], [0, 1, -20.0], [0, 0, 1.0]] }
+  end
+
   context 'with single argument translate' do
     let(:transform) { 'translate(10)' }
     it { is_expected.to eq Matrix[[1, 0, 10.0], [0, 1, 0.0], [0, 0, 1.0]] }

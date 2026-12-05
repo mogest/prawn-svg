@@ -45,4 +45,10 @@
   <!-- No dasharray with offset (should render solid) -->
   <text x="10" y="390">No dasharray + offset</text>
   <line x1="220" y1="387" x2="480" y2="387" stroke-dashoffset="10" style="stroke-dasharray: none"/>
+
+  <!-- Offset with an inherited dasharray (path, so the line rule doesn't apply) -->
+  <text x="10" y="430">Inherited dasharray + offset (10)</text>
+  <g stroke="#333" stroke-width="3" stroke-dasharray="20,10">
+    <path d="M220 427 H480" stroke-dashoffset="10"/>
+  </g>
 </svg>

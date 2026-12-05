@@ -584,5 +584,16 @@ describe Prawn::SVG::Elements::Base do
       rect.process
       expect(rect.attributes.keys).to eq ['width', 'height', 'data-x', 'style']
     end
+
+    context 'with a presentation attribute in the wrong case' do
+      let(:svg) { '<svg><rect width="10" height="10" FILL="red"/></svg>' }
+
+      it 'does not apply it' do
+        rect = Prawn::SVG::Elements::Base.new(document, document.root.elements['rect'], [], fake_state)
+        rect.process
+        expect(rect.properties.fill).to be_nil
+        expect(rect.attributes['FILL']).to eq 'red'
+      end
+    end
   end
 end
