@@ -1,5 +1,9 @@
 module Prawn::SVG::CSS
   class Stylesheets
+    # Percent-encoding, symlinks and file_requests callables can give one file endlessly many paths, which the
+    # circular reference check can't catch.
+    MAX_IMPORT_DEPTH = 16
+
     attr_reader :css_parser, :root, :media, :font_face_rules, :issues
 
     def initialize(css_parser, root, media = :all, resource_loader: nil, work_budget: nil)
@@ -26,12 +30,19 @@ module Prawn::SVG::CSS
       issues = @issues
       remote_base_urls = @remote_base_urls
       without_invalid_imports = method(:without_invalid_imports)
+      resolve_local = method(:resolve_local)
+      import_depth = 0
 
       css_parser.define_singleton_method(:load_uri!) do |uri, options = {}, _deprecated = nil|
-        uri = Addressable::URI.parse(uri) unless uri.respond_to?(:scheme)
         import_url = uri.to_s
+        import_depth += 1
 
         begin
+          if import_depth > MAX_IMPORT_DEPTH
+            issues << Prawn::SVG::Issue.new(category: :resource, message: "@import of #{import_url} is nested more than #{MAX_IMPORT_DEPTH} deep")
+            return
+          end
+
           return unless circular_reference_check(import_url)
 
           if Prawn::SVG::UrlLoader.web_url?(options[:base_uri]) && !Prawn::SVG::UrlLoader.web_url?(import_url)
@@ -39,23 +50,33 @@ module Prawn::SVG::CSS
             return
           end
 
-          web = Prawn::SVG::UrlLoader.web_url?(import_url)
           src = resource_loader.load(import_url)
-          src = without_invalid_imports.call(src, web ? import_url : options[:base_uri], "stylesheet from #{import_url}")
 
-          if web
+          if Prawn::SVG::UrlLoader.web_url?(import_url)
+            src = without_invalid_imports.call(src, import_url, "stylesheet from #{import_url}")
             existing = Set.new.compare_by_identity
             each_rule_set { |rule_set, _| existing << rule_set }
             add_block!(src, options.merge(base_uri: import_url))
             each_rule_set { |rule_set, _| remote_base_urls[rule_set] ||= import_url unless existing.include?(rule_set) }
           else
-            add_block!(src, options)
+            src = without_invalid_imports.call(src, '', "stylesheet from #{import_url}")
+            add_block!(src, options.merge(base_dir: import_url))
           end
         rescue CssParser::CircularReferenceError
           # Silently ignore circular @import references
         rescue Prawn::SVG::Requests::Error => e
           issues << Prawn::SVG::Issue.new(category: :resource, message: "Failed to load @import CSS from #{import_url}: #{e.message}")
+        ensure
+          import_depth -= 1
         end
+      end
+
+      # css_parser calls this for imports in local stylesheets, with base_dir set to the importing stylesheet's URL.
+      # Resolving these as URLs would drop any leading '../'.
+      css_parser.define_singleton_method(:load_file!) do |path, options = {}, _deprecated = nil|
+        load_uri!(resolve_local.call(options[:base_dir], path), options)
+      rescue Prawn::SVG::Requests::Error => e
+        issues << Prawn::SVG::Issue.new(category: :resource, message: "Failed to load @import CSS from #{path}: #{e.message}")
       end
     end
 
@@ -64,11 +85,24 @@ module Prawn::SVG::CSS
         data = source.texts.map(&:value).join
 
         if @resource_loader
-          css_parser.add_block!(without_invalid_imports(data, '', 'stylesheet'), base_uri: '')
+          css_parser.add_block!(without_invalid_imports(data, '', 'stylesheet'), base_dir: '')
         else
           css_parser.add_block!(data)
         end
       end
+    end
+
+    def resolve_local(base_url, path)
+      base = Addressable::URI.parse(base_url)
+      ref = Addressable::URI.parse(path)
+
+      if base.scheme || ref.scheme || ref.host
+        Addressable::URI.join(base, ref).to_s
+      else
+        (Pathname(base.path).dirname + ref.path).cleanpath.to_s
+      end
+    rescue ArgumentError => e
+      raise Prawn::SVG::Requests::Error, e.message
     end
 
     # css_parser raises if it can't resolve an @import URL, discarding the rest of the stylesheet, so remove those

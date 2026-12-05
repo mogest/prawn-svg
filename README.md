@@ -287,7 +287,8 @@ not fully in control of your input SVG.
 ```
 
 To change how files are read, pass a callable instead.  It is given the decoded path as a string, which may be
-relative, and returns the file's contents as a binary string.  As with web requests, raise `Prawn::SVG::Requests::Error`
+relative or absolute and may contain `..`, and returns the file's contents as a binary string.  Restricting which files
+can be read is up to the callable.  As with web requests, raise `Prawn::SVG::Requests::Error`
 to report the file as a `:resource` issue.
 
 ### Fonts

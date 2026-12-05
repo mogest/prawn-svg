@@ -151,6 +151,11 @@ RSpec.describe Prawn::SVG::CSS::Stylesheets do
   describe '@import' do
     let(:resource_loader) { instance_double(Prawn::SVG::ResourceLoader) }
 
+    def load_stylesheets(svg)
+      stylesheets = Prawn::SVG::CSS::Stylesheets.new(CssParser::Parser.new, REXML::Document.new(svg).root, resource_loader: resource_loader)
+      [stylesheets, stylesheets.load.values.first]
+    end
+
     it 'loads @import url() rules via the resource loader' do
       imported_css = 'rect { stroke: blue; }'
       allow(resource_loader).to receive(:load).with('external.css').and_return(imported_css)
@@ -280,6 +285,75 @@ RSpec.describe Prawn::SVG::CSS::Stylesheets do
       styles = result.values.first
       expect(styles).to include(['stroke-width', '2', false])
       expect(styles).to include(['stroke', 'blue', false])
+    end
+
+    it 'resolves local @import paths relative to the importing stylesheet, keeping leading ..' do
+      allow(resource_loader).to receive(:load).with('../css/base.css').and_return('@import url("../shared/nested.css?v=a/../../x#f/.."); rect { stroke: blue; }')
+      allow(resource_loader).to receive(:load).with('../shared/nested.css').and_return('@import "more/deep.css"; rect { stroke-width: 2; }')
+      allow(resource_loader).to receive(:load).with('../shared/more/deep.css').and_return('rect { fill: red; }')
+      allow(resource_loader).to receive(:load).with('file:///x/a.css').and_return('@import "../b.css";')
+      allow(resource_loader).to receive(:load).with('file:///b.css').and_return('rect { opacity: 0.5; }')
+
+      stylesheets, styles = load_stylesheets(
+        '<svg><style>@import url("./sub/../../css/base.css"); @import "file:///x/a.css";</style><rect width="1" height="1"/></svg>'
+      )
+
+      expect(styles).to include(['stroke', 'blue', false], ['stroke-width', '2', false], ['fill', 'red', false], ['opacity', '0.5', false])
+      expect(stylesheets.issues).to be_empty
+    end
+
+    it 'reports a null byte in a local @import path' do
+      allow(resource_loader).to receive(:load).with('a.css').and_return(%(@import "b\0.css"; rect { fill: red; }))
+
+      stylesheets, styles = load_stylesheets('<svg><style>@import "a.css";</style><rect width="1" height="1"/></svg>')
+
+      expect(styles).to include(['fill', 'red', false])
+      expect(stylesheets.issues.map(&:message)).to eq ["Failed to load @import CSS from b\0.css: pathname contains null byte"]
+    end
+
+    it 'loads a web @import from a local stylesheet' do
+      allow(resource_loader).to receive(:load).with('css/a.css').and_return('@import "https://web.test/b.css";')
+      allow(resource_loader).to receive(:load).with('https://web.test/b.css').and_return('rect { fill: red; }')
+
+      stylesheets, styles = load_stylesheets('<svg><style>@import "css/a.css";</style><rect width="1" height="1"/></svg>')
+
+      expect(styles).to include(['fill', 'red', false])
+      expect(stylesheets.issues).to be_empty
+    end
+
+    it 'detects circular @import references written as different paths to the same file' do
+      allow(resource_loader).to receive(:load).with('css/a.css').and_return('@import "./a.css"; @import "x/../a.css"; @import "../css/a.css"; rect { fill: red; }')
+
+      stylesheets, styles = load_stylesheets('<svg><style>@import "css/a.css";</style><rect width="1" height="1"/></svg>')
+
+      expect(resource_loader).to have_received(:load).once
+      expect(styles).to include(['fill', 'red', false])
+      expect(stylesheets.issues).to be_empty
+    end
+
+    it 'stops @import nesting that the circular reference check cannot detect' do
+      allow(resource_loader).to receive(:load).and_return('@import "x/%2e%2e/a.css";')
+
+      stylesheets, = load_stylesheets('<svg><style>@import "a.css";</style></svg>')
+
+      depth = Prawn::SVG::CSS::Stylesheets::MAX_IMPORT_DEPTH
+      expect(resource_loader).to have_received(:load).exactly(depth).times
+      expect(stylesheets.issues.map(&:message)).to eq [
+        "@import of #{(['x/%2e%2e'] * depth).join('/')}/a.css is nested more than #{depth} deep"
+      ]
+    end
+
+    it 'refuses local @import paths that leave the file_requests root' do
+      root = File.expand_path('../../../sample_css', __dir__)
+      svg = %(<svg xmlns="http://www.w3.org/2000/svg"><style>@import "import_base.css"; @import "../spec_helper.rb"; @import "x/../../../README.md";</style></svg>)
+
+      pdf = Prawn::Document.new
+      issues = pdf.svg(svg, file_requests: root)[:issues]
+
+      expect(issues.map(&:message)).to eq [
+        "Failed to load @import CSS from ../spec_helper.rb: file path is not inside the root path of #{root}",
+        "Failed to load @import CSS from ../../README.md: file path is not inside the root path of #{root}"
+      ]
     end
 
     it 'prevents circular @import references' do

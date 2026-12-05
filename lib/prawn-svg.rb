@@ -1,5 +1,6 @@
 require 'digest'
 require 'matrix'
+require 'pathname'
 require 'rexml/document'
 require 'set'
 require 'strscan'
