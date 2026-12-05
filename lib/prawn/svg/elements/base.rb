@@ -93,6 +93,10 @@ class Prawn::SVG::Elements::Base
     @name ||= source ? source.name : '???'
   end
 
+  def stroked?
+    !computed_properties.stroke.none? && state.stroke_width.positive? # rubocop:disable Style/InverseMethods
+  end
+
   protected
 
   def parse; end
@@ -238,7 +242,7 @@ class Prawn::SVG::Elements::Base
     return if state.disable_drawing || !drawable?
 
     fill   = !computed_properties.fill.none? # rubocop:disable Style/InverseMethods
-    stroke = !computed_properties.stroke.none? # rubocop:disable Style/InverseMethods
+    stroke = stroked?
 
     if fill
       command = stroke ? 'fill_and_stroke' : 'fill'

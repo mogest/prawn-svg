@@ -77,6 +77,39 @@ describe Prawn::SVG::Elements::Base do
       end
     end
 
+    describe 'zero stroke width' do
+      let(:element) { Prawn::SVG::Elements::Root.new(document, document.root, parent_calls, fake_state) }
+      let(:drawing_calls) do
+        element.process
+        flatten_calls(element.base_calls).map(&:first) & %w[fill stroke fill_and_stroke end_path]
+      end
+
+      context 'set on a shape' do
+        let(:svg) { '<svg><rect width="5" height="5" fill="none" stroke="red" stroke-width="0"/></svg>' }
+        it('does not stroke') { expect(drawing_calls).to eq ['end_path'] }
+      end
+
+      context 'set on a filled shape' do
+        let(:svg) { '<svg><rect width="5" height="5" fill="black" stroke="red" stroke-width="0"/></svg>' }
+        it('only fills') { expect(drawing_calls).to eq ['fill'] }
+      end
+
+      context 'inherited from a parent' do
+        let(:svg) { '<svg><g stroke-width="0"><rect width="5" height="5" fill="none" stroke="red"/></g></svg>' }
+        it('does not stroke') { expect(drawing_calls).to eq ['end_path'] }
+      end
+
+      context 'overridden by a child with a positive width' do
+        let(:svg) { '<svg><g stroke-width="0"><rect width="5" height="5" fill="none" stroke="red" stroke-width="2"/></g></svg>' }
+        it('strokes') { expect(drawing_calls).to eq ['stroke'] }
+      end
+
+      context 'with a child set to inherit' do
+        let(:svg) { '<svg><g stroke-width="5"><rect width="5" height="5" fill="none" stroke="red" stroke-width="inherit"/></g></svg>' }
+        it('strokes') { expect(drawing_calls).to eq ['stroke'] }
+      end
+    end
+
     it 'appends calls to the parent element' do
       expect(element).to receive(:apply) do
         element.send :add_call, 'test', 'argument', kw: 'argument'

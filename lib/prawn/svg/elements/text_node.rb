@@ -305,7 +305,7 @@ module Prawn::SVG
       return :fill if component.inside_clip_path
 
       fill = !component.computed_properties.fill.none? # rubocop:disable Style/InverseMethods
-      stroke = !component.computed_properties.stroke.none? # rubocop:disable Style/InverseMethods
+      stroke = component.stroked?
 
       if fill && stroke
         :fill_stroke

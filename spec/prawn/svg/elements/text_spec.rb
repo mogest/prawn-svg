@@ -402,6 +402,20 @@ describe Prawn::SVG::Elements::Text do
       end
     end
 
+    context 'with a zero stroke width' do
+      let(:svg) { '<text stroke="red" stroke-width="0">filled</text>' }
+
+      it 'only fills' do
+        element.process
+
+        allow(prawn).to receive(:text_rendering_mode).and_call_original
+        expect(prawn).to receive(:text_rendering_mode).with(:fill).at_least(:once).and_call_original
+        expect(prawn).not_to receive(:text_rendering_mode).with(:fill_stroke)
+
+        element.render(prawn, renderer)
+      end
+    end
+
     context 'with a mixture of everything' do
       let(:svg) do
         '<text stroke="red" fill="none">stroked <tspan fill="black">both</tspan><tspan stroke="none">neither</tspan></text>'

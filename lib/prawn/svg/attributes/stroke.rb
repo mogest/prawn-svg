@@ -3,7 +3,7 @@ module Prawn::SVG::Attributes::Stroke
   JOIN_STYLE_TRANSLATIONS = { 'miter' => :miter, 'round' => :round, 'bevel' => :bevel }.freeze
 
   def parse_stroke_attributes_and_call
-    if (width_string = properties.stroke_width)
+    if (width_string = properties.stroke_width) && width_string != 'inherit'
       width = pixels(width_string)
       state.stroke_width = width
       add_call('line_width', width)

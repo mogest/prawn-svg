@@ -130,7 +130,7 @@ module Prawn::SVG
 
     def calculate_text_rendering_mode(component)
       fill = !component.computed_properties.fill.none? # rubocop:disable Style/InverseMethods
-      stroke = !component.computed_properties.stroke.none? # rubocop:disable Style/InverseMethods
+      stroke = component.stroked?
 
       if fill && stroke
         :fill_stroke
