@@ -283,6 +283,16 @@ RSpec.describe Prawn::SVG::Properties do
       subject.compute_properties(other)
       expect(subject.color).to eq Prawn::SVG::Color::RGB.new('ff0000')
     end
+
+    it "doesn't let an ancestor's !important value override a descendant's value" do
+      parent = Prawn::SVG::Properties.new
+      parent.set('fill', 'red', important: true)
+      subject.compute_properties(parent)
+
+      other.set('fill', 'none')
+      subject.compute_properties(other)
+      expect(subject.fill).to eq Prawn::SVG::Paint.parse('none')
+    end
   end
 
   describe '#numeric_font_size' do

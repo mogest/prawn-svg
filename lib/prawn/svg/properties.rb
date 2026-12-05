@@ -161,7 +161,6 @@ module Prawn::SVG
     ATTR_NAMES = PROPERTIES.keys.map { |name| name.gsub('-', '_') }
 
     attr_accessor(*ATTR_NAMES)
-    attr_reader :important_ids
 
     def initialize
       @numeric_font_size = EM
@@ -230,7 +229,7 @@ module Prawn::SVG
       PROPERTY_CONFIGS.each do |config|
         value = other.send(config.attr)
 
-        if value && value != 'inherit' && (!@important_ids.include?(config.id) || other.important_ids.include?(config.id))
+        if value && value != 'inherit'
           instance_variable_set(config.ivar, value)
 
         elsif value.nil? && !config.inheritable?
@@ -246,7 +245,6 @@ module Prawn::SVG
 
       @font_stretch = resolve_font_stretch(parent_font_stretch)
       @font_weight = resolve_font_weight(parent_font_weight)
-      @important_ids += other.important_ids
       # Relative font sizes can compound beyond what's representable.
       @numeric_font_size = [calculate_numeric_font_size, Number::MAX].min
       nil

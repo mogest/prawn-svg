@@ -339,6 +339,16 @@ describe Prawn::SVG::Elements::Base do
       expect(rect.properties.stroke).to eq Prawn::SVG::Paint.parse('green')
     end
 
+    context 'when !important is on an ancestor' do
+      let(:svg) { '<svg><g style="fill:red !important"><rect width="10" height="10" fill="none"/></g></svg>' }
+
+      it "doesn't override the descendant's value" do
+        root = Prawn::SVG::Elements::Root.new(document, document.root, [])
+        root.process
+        expect(flatten_calls(root.base_calls).map(&:first) & %w[fill end_path]).to eq ['end_path']
+      end
+    end
+
     it 'splits declarations on semicolons outside quotes and brackets, skipping empty ones' do
       expect(element.send(:parse_css_declarations, %{;; : x; fill:; mask: url("a;b"); clip-path: url(data:x;y); font: 12px 'A;B' ! IMPORTANT})).to eq [
         ['fill', '', false],
