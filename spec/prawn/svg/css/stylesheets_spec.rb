@@ -308,7 +308,7 @@ RSpec.describe Prawn::SVG::CSS::Stylesheets do
       stylesheets, styles = load_stylesheets('<svg><style>@import "a.css";</style><rect width="1" height="1"/></svg>')
 
       expect(styles).to include(['fill', 'red', false])
-      expect(stylesheets.issues.map(&:message)).to eq ["Failed to load @import CSS from b\0.css: pathname contains null byte"]
+      expect(stylesheets.issues.map(&:message)).to match [/\AFailed to load @import CSS from b\0\.css: .*null byte/]
     end
 
     it 'loads a web @import from a local stylesheet' do
