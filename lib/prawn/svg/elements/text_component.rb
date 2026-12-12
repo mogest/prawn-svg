@@ -147,12 +147,13 @@ module Prawn::SVG
       end
     end
 
+    # Percentages are relative to the font-size (CSS Text 4).
     def letter_spacing_pixels
-      if computed_properties.letter_spacing == 'normal'
-        nil
-      else
-        x_pixels(computed_properties.letter_spacing)
-      end
+      letter_spacing = computed_properties.letter_spacing
+      return if letter_spacing == 'normal'
+
+      font_size = computed_properties.numeric_font_size
+      letter_spacing.to_pixels(font_size, font_size)
     end
 
     def word_spacing_pixels

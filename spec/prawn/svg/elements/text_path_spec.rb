@@ -293,6 +293,14 @@ describe Prawn::SVG::Elements::TextPath do
         expect(drawn_x_positions).to eq [['a', 0.0], ['b', 10.0], ['c', 25.0], ['d', 40.0]]
       end
     end
+
+    context 'with percentage letter-spacing' do
+      let(:attributes) { 'font-kerning="none" font-size="20" letter-spacing="25%"' }
+
+      it 'resolves it against the font-size' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 15.0], ['c', 30.0]]
+      end
+    end
   end
 
   describe 'with text-anchor on a tspan inside the path' do

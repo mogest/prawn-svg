@@ -241,6 +241,19 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'percentage letter-spacing' do
+    let(:svg) { '<text font-size="20" letter-spacing="50%">a<tspan font-size="40">b</tspan>c</text>' }
+
+    it "resolves it against each element's own font-size" do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+      process_and_render
+
+      expect(drawn).to eq [['a', 0.0], ['b', 20.0], ['c', 50.0]]
+    end
+  end
+
   describe 'relative font-size and font-weight' do
     let(:svg) { '<text font-size="2em" font-weight="bolder">Hi</text>' }
 

@@ -47,7 +47,7 @@ module Prawn::SVG
       # property. It isn't a presentation attribute in any SVG spec, but is accepted as one here.
       'font-kerning'       => Config.new('auto', true, %w[auto normal none]),
       'kerning'            => Config.new('auto', true, [:length, 'auto']),
-      'letter-spacing'     => Config.new('normal', true, [:length, 'normal']),
+      'letter-spacing'     => Config.new('normal', true, [:length, :percentage, 'normal']),
       'word-spacing'       => Config.new('normal', true, [:length, 'normal']),
       'marker-end'         => Config.new('none', true, [:funciri, 'none']),
       'marker-mid'         => Config.new('none', true, [:funciri, 'none']),
@@ -248,7 +248,7 @@ module Prawn::SVG
       # Relative font sizes can compound beyond what's representable.
       @numeric_font_size = [calculate_numeric_font_size, Number::MAX].min
 
-      # Spacing computes to an absolute length, so descendants inherit it without rescaling to their own font-size.
+      # Spacing lengths compute to absolute lengths, so descendants inherit them without rescaling to their own font-size.
       @kerning = absolute_length(@kerning)
       @letter_spacing = absolute_length(@letter_spacing)
       @word_spacing = absolute_length(@word_spacing)
