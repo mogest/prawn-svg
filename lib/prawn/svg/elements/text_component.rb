@@ -131,7 +131,7 @@ module Prawn::SVG
     end
 
     # Resolves the effective kerning setting from the SVG 1.1 kerning property and the
-    # SVG 2 font-kerning property. kerning takes precedence when non-default; otherwise
+    # CSS font-kerning property. kerning takes precedence when non-default; otherwise
     # font-kerning is used.
     def kerning_enabled?
       if computed_properties.kerning == 'auto'

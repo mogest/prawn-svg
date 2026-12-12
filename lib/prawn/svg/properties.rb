@@ -43,8 +43,8 @@ module Prawn::SVG
       'font-style'         => Config.new('normal', true, %w[normal italic oblique]),
       'font-variant'       => Config.new('normal', true, %w[normal small-caps]),
       'font-weight'        => Config.new('normal', true, %w[normal bold bolder lighter 100 200 300 400 500 600 700 800 900]),
-      # font-kerning is SVG 2 / CSS Fonts Level 3, supported here for forwards compatibility
-      # since modern browsers have deprecated the SVG 1.1 kerning property.
+      # font-kerning is a CSS Fonts 3 property that browsers support in place of the SVG 1.1 kerning
+      # property. It isn't a presentation attribute in any SVG spec, but is accepted as one here.
       'font-kerning'       => Config.new('auto', true, %w[auto normal none]),
       'kerning'            => Config.new('auto', true, [:length, 'auto']),
       'letter-spacing'     => Config.new('normal', true, [:length, 'normal']),
