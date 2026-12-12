@@ -87,7 +87,7 @@ module Prawn::SVG
     end
 
     def render_component(prawn, renderer, cursor, accumulated_baseline_shift = 0)
-      add_yield_call do
+      render_base_calls(prawn, renderer) do
         size = computed_properties.numeric_font_size
 
         with_svg_fonts(prawn) do
@@ -108,8 +108,6 @@ module Prawn::SVG
           end
         end
       end
-
-      renderer.render_calls(prawn, base_calls)
     end
 
     def text_anchor_shift(width)

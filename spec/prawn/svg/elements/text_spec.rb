@@ -24,6 +24,23 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'rendering the same element twice' do
+    let(:svg) { '<text opacity="0.5">a<tspan fill="red">b</tspan></text>' }
+
+    it 'draws each glyph once per render' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << text
+        method.call(text, **opts)
+      end
+
+      element.process
+      2.times { element.render(prawn, renderer) }
+
+      expect(drawn).to eq %w[a b a b]
+    end
+  end
+
   describe 'coordinate lists' do
     let(:svg) { '<text x=" 10, 20 " y="  30">Hi</text>' }
 

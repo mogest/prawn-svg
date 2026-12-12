@@ -89,6 +89,31 @@ describe Prawn::SVG::Elements::TextPath do
 
       expect(drawn.join).to eq 'Hello'
     end
+
+    it 'draws the tspan in its own fill colour' do
+      colours = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        colours << [text, prawn.fill_color]
+        method.call(text, **opts)
+      end
+
+      process_and_render
+
+      expect(colours).to eq [%w[H 000000], %w[e 000000], %w[l ff0000], %w[l ff0000], %w[o ff0000]]
+    end
+
+    it 'draws each glyph once per render' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << text
+        method.call(text, **opts)
+      end
+
+      process_and_render
+      element.render(prawn, renderer)
+
+      expect(drawn.join).to eq 'HelloHello'
+    end
   end
 
   describe 'with startOffset' do

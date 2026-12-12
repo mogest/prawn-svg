@@ -160,9 +160,13 @@ class Prawn::SVG::Elements::Base
     @calls.concat duplicate_calls(other.base_calls)
   end
 
-  # Text adds these while it's drawn, when the work budget must no longer be charged.
-  def add_yield_call(&block)
+  # Text draws itself inside its own calls while being rendered, when the work budget must no longer be charged.
+  # The yield is removed afterwards so that rendering the element again doesn't replay it.
+  def render_base_calls(prawn, renderer, &block)
     @calls << ['svg:yield', [block], {}, []]
+    renderer.render_calls(prawn, base_calls)
+  ensure
+    @calls.pop
   end
 
   def new_call_context_from_base

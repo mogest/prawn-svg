@@ -23,7 +23,7 @@ module Prawn::SVG
     end
 
     def render_component(prawn, renderer, cursor, accumulated_baseline_shift = 0)
-      add_yield_call do
+      render_base_calls(prawn, renderer) do
         size = computed_properties.numeric_font_size
 
         with_svg_fonts(prawn) do
@@ -32,15 +32,13 @@ module Prawn::SVG
 
           anchor = anchor_component(children) || self
           current_distance = @start_offset + anchor.text_anchor_shift(advance_along_path(prawn, children, size))
-          render_children_along_path(prawn, children, size, y_offset, current_distance)
+          render_children_along_path(prawn, renderer, children, size, y_offset, current_distance)
         end
 
         end_x, end_y = @path_length.point_at(@path_length.total_length)
         cursor.x = end_x
         cursor.y = document.sizing.output_height - end_y
       end
-
-      renderer.render_calls(prawn, base_calls)
     end
 
     def transformable?
@@ -68,17 +66,19 @@ module Prawn::SVG
       end
     end
 
-    def render_children_along_path(prawn, children, size, y_offset, current_distance)
+    def render_children_along_path(prawn, renderer, children, size, y_offset, current_distance)
       children.each do |child|
         case child
         when Elements::TextNode
           current_distance = render_text_node_along_path(prawn, child, size, y_offset, current_distance)
         when Elements::TextComponent
           prawn.save_graphics_state
-          child_size = child.computed_properties.numeric_font_size
-          child.with_svg_fonts(prawn) do
-            child_y_offset = child.dominant_baseline_offset(prawn, child_size || prawn.font_size)
-            current_distance = render_children_along_path(prawn, child.children, child_size, child_y_offset, current_distance)
+          child.render_base_calls(prawn, renderer) do
+            child_size = child.computed_properties.numeric_font_size
+            child.with_svg_fonts(prawn) do
+              child_y_offset = child.dominant_baseline_offset(prawn, child_size || prawn.font_size)
+              current_distance = render_children_along_path(prawn, renderer, child.children, child_size, child_y_offset, current_distance)
+            end
           end
           prawn.restore_graphics_state
         end
