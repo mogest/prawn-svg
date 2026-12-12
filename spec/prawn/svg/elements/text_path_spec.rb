@@ -312,6 +312,59 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'a combining character' do
+    before do
+      prawn.font_families.update('Open Sans' => { normal: File.expand_path('../../../sample_ttf/OpenSans-SemiboldItalic.ttf', __dir__) })
+    end
+
+    let(:document) do
+      Prawn::SVG::Document.new(svg, [800, 600], {}, font_registry: Prawn::SVG::FontRegistry.new(prawn.font_families))
+    end
+    let(:font_family) { 'Open Sans' }
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="#{path}"/></defs>
+          <text font-family="#{font_family}" font-kerning="none" letter-spacing="5"><textPath href="#mypath">x\u0301b</textPath></text>
+        </svg>
+      SVG
+    end
+
+    def drawn_text
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.delete("\u0301").length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at.map { |n| n.round(6) }, prawn.font.family] }
+      process_and_render
+      drawn
+    end
+
+    context 'with letter-spacing' do
+      let(:path) { 'M 0,50 L 300,50' }
+
+      # Open Sans draws U+0301 with its centre 2.49609375 left of the pen at 16px.
+      it 'spaces each grapheme cluster once and centres the mark over its base' do
+        expect(drawn_text.map { |text, at| [text, at[0]] }).to eq [['x', 0.0], ["\u0301", 7.496094], ['b', 15.0]]
+      end
+    end
+
+    context 'on a vertical path' do
+      let(:path) { 'M 100,0 L 100,500' }
+
+      it 'draws the mark along the path' do
+        expect(drawn_text.map { |text, at| [text, at] }).to eq [['x', [100.0, 600.0]], ["\u0301", [100.0, 592.503906]], ['b', [100.0, 585.0]]]
+      end
+    end
+
+    context 'in a fallback font' do
+      let(:path) { 'M 0,50 L 300,50' }
+      let(:font_family) { "Helvetica, 'Open Sans'" }
+
+      it 'draws each character in its own font' do
+        expect(drawn_text.map { |text, _, family| [text, family] }).to eq [%w[x Helvetica], ["\u0301", 'Open Sans'], %w[b Helvetica]]
+      end
+    end
+  end
+
   describe 'with text-anchor on a tspan inside the path' do
     let(:svg) do
       <<~SVG

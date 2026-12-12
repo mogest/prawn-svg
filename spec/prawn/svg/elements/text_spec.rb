@@ -267,6 +267,31 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'combining characters' do
+    def drawn_text
+      drawn = []
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+      process_and_render
+      drawn
+    end
+
+    context 'with a precomposed form' do
+      let(:svg) { "<text>cafe\u0301</text>" }
+
+      it 'draws the precomposed character' do
+        expect(drawn_text).to eq [["caf\u00E9", 0]]
+      end
+    end
+
+    context 'with a list of x positions' do
+      let(:svg) { "<text x=\"0 100 200\">e\u0301b</text>" }
+
+      it 'assigns the positions to the characters as written' do
+        expect(drawn_text.last).to eq ['b', 200.0]
+      end
+    end
+  end
+
   describe 'relative font-size and font-weight' do
     let(:svg) { '<text font-size="2em" font-weight="bolder">Hi</text>' }
 
@@ -680,6 +705,64 @@ describe Prawn::SVG::Elements::Text do
 
         ab_width = prawn.font('Helvetica').compute_width_of('ab', size: 16, kerning: true)
         expect(drawn).to eq [['ab', 0], ["\u0167", ab_width + 20]]
+      end
+    end
+
+    context 'with letter-spacing and a combining character' do
+      let(:svg) { "<text font-family=\"'Open Sans'\" x=\"100\" text-anchor=\"end\" letter-spacing=\"10\">x\u0301b</text>" }
+
+      # The mark has no width, and Open Sans draws U+0301 with its centre 2.49609375 left of the pen at 16px.
+      it 'spaces each grapheme cluster once and centres the mark over its base' do
+        drawn = []
+        allow(prawn).to receive(:width_of) { |text, **| text.delete("\u0301").length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+        process_and_render
+
+        expect(drawn).to eq [['x', 60.0], ["\u0301", 67.49609375], ['b', 80.0]]
+      end
+    end
+
+    context 'with a combining character the font lacks' do
+      let(:svg) { "<text font-family=\"'Open Sans'\">x\u0302b</text>" }
+
+      it "draws it in line rather than centring the font's missing glyph box over the base" do
+        drawn = []
+        allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+        process_and_render
+
+        expect(drawn).to eq [['x', 0], ["\u0302", 10.0], ['b', 20.0]]
+      end
+    end
+
+    context 'with a combining character in a font without TrueType outlines' do
+      let(:svg) { "<text font-family=\"'Open Sans'\">x\u0301b</text>" }
+
+      it 'draws it in line' do
+        allow_any_instance_of(TTFunk::Table::Glyf).to receive(:exists?).and_return(false)
+        drawn = []
+        allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+        process_and_render
+
+        expect(drawn).to eq [['x', 0], ["\u0301", 10.0], ['b', 20.0]]
+      end
+    end
+
+    context 'with lengthAdjust spacingAndGlyphs and a combining character' do
+      let(:svg) { "<text font-family=\"'Open Sans'\" textLength=\"60\" lengthAdjust=\"spacingAndGlyphs\">x\u0301b</text>" }
+
+      it 'scales the advance between the drawn pieces' do
+        drawn = []
+        allow(prawn).to receive(:width_of) { |text, **| text.delete("\u0301").length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+        process_and_render
+
+        expect(drawn).to eq [['x', 0], ["\u0301", 7.49609375 * 3], ['b', 30.0]]
       end
     end
 

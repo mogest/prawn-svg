@@ -58,7 +58,7 @@ module Prawn::SVG
     def advance_along_path(prawn, children, size)
       children.sum do |child|
         if child.is_a?(Elements::TextNode)
-          child.chunks.sum { |chunk| kerned_advances(prawn, child, chunk.text, chunk_fonts(chunk), size).sum }
+          child.chunks.sum { |chunk| kerned_advances(prawn, child, chunk_clusters(chunk), size).sum }
         else
           child_size = child.computed_properties.numeric_font_size
           child.with_svg_fonts(prawn) { advance_along_path(prawn, child.children, child_size) }
@@ -89,11 +89,11 @@ module Prawn::SVG
 
     def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
       text_node.chunks.each do |chunk|
-        fonts = chunk_fonts(chunk)
-        advances = kerned_advances(prawn, text_node, chunk.text, fonts, size)
+        clusters = chunk_clusters(chunk)
+        advances = kerned_advances(prawn, text_node, clusters, size)
 
-        chunk.text.each_char.with_index do |char, i|
-          char_width = text_node.width_of_text(prawn, char, runs(fonts[i], char), { size: size, kerning: false })
+        clusters.each_with_index do |(cluster, cluster_runs), i|
+          char_width = text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false })
           midpoint = current_distance + (char_width / 2.0)
           current_distance += advances[i]
           point = @path_length.point_at(midpoint)
@@ -112,7 +112,7 @@ module Prawn::SVG
           draw_opts[:rotate] = -angle
 
           prawn.text_rendering_mode(text_node.component.text_rendering_mode) do
-            text_node.render_text_directly(prawn, char, runs(fonts[i], char), draw_opts)
+            text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
           end
         end
       end
@@ -120,31 +120,39 @@ module Prawn::SVG
       current_distance
     end
 
-    # Compute the advance width for each character: its own width, adjusted by any
-    # pair kerning with the following character, plus letter and word spacing.
-    def kerned_advances(prawn, text_node, text, fonts, size)
+    # Compute the advance width for each grapheme cluster: its own width, adjusted by any
+    # pair kerning with the following cluster, plus letter and word spacing.
+    def kerned_advances(prawn, text_node, clusters, size)
       kerning = text_node.component.kerning_enabled?
       letter_spacing = text_node.combined_kerning_and_letter_spacing || 0
       word_spacing = text_node.component.word_spacing_pixels || 0
 
-      text.each_char.with_index.map do |char, i|
-        font = fonts[i]
-        width = ->(s, kern) { text_node.width_of_text(prawn, s, runs(font, s), { size: size, kerning: kern }) }
-        next_char = text[i + 1]
+      font_of = ->(cluster_runs) { cluster_runs && (cluster_runs.length == 1 ? cluster_runs[0][0] : :mixed) }
+
+      clusters.each_with_index.map do |(cluster, cluster_runs), i|
+        next_cluster, next_runs = clusters[i + 1]
+        font = font_of.call(cluster_runs)
 
         advance =
-          if kerning && next_char && fonts[i + 1] == font
-            width.call("#{char}#{next_char}", true) - width.call(next_char, false)
+          if kerning && next_cluster && font != :mixed && font == font_of.call(next_runs)
+            width = ->(s, kern) { text_node.width_of_text(prawn, s, runs(font, s), { size: size, kerning: kern }) }
+            width.call("#{cluster}#{next_cluster}", true) - width.call(next_cluster, false)
           else
-            width.call(char, false)
+            text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false })
           end
 
-        advance + letter_spacing + (char == ' ' ? word_spacing : 0)
+        advance + letter_spacing + (cluster == ' ' ? word_spacing : 0)
       end
     end
 
-    def chunk_fonts(chunk)
-      (chunk.font_runs || [[nil, chunk.text]]).flat_map { |font, text| [font] * text.length }
+    # Each grapheme cluster with its font runs, or nil runs if it's all in the primary font.
+    def chunk_clusters(chunk)
+      chars = (chunk.font_runs || [[nil, chunk.text]]).flat_map { |font, text| text.chars.map { |char| [font, char] } }
+
+      chunk.text.grapheme_clusters.map do |cluster|
+        cluster_runs = chars.shift(cluster.length).chunk_while { |a, b| a[0] == b[0] }.map { |run| [run[0][0], run.map(&:last).join] }
+        [cluster, (cluster_runs if cluster_runs.any?(&:first))]
+      end
     end
 
     # Text in the primary font is drawn without runs, which are slower.

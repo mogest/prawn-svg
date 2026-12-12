@@ -66,7 +66,8 @@ module Prawn::SVG
 
         rotate = (-rotate if rotate && rotate != 0)
 
-        text_to_draw = remaining ? remaining_text[0..0] : remaining_text
+        # Precomposed characters draw better than combining marks, which prawn doesn't position.
+        text_to_draw = (remaining ? remaining_text[0..0] : remaining_text).unicode_normalize(:nfc)
 
         kerning = component.kerning_enabled?
         opts = { size: component.computed_properties.numeric_font_size, kerning: kerning }
@@ -77,7 +78,7 @@ module Prawn::SVG
           text_to_draw = font_runs.map(&:last).join
         end
 
-        character_spacing = (combined_kerning_and_letter_spacing || 0) * text_to_draw.length
+        character_spacing = (combined_kerning_and_letter_spacing || 0) * text_to_draw.grapheme_clusters.length
         word_spacing = (component.word_spacing_pixels || 0) * text_to_draw.count(' ')
         base_width = width_of_text(prawn, text_to_draw, font_runs, opts) + character_spacing + word_spacing
 
@@ -137,7 +138,8 @@ module Prawn::SVG
             100
           end
 
-        spacing_enabled = chunk.fixed_width && !component.current_length_adjust_is_scaling? && chunk.text.length > 1
+        clusters = chunk.text.grapheme_clusters.length
+        spacing_enabled = chunk.fixed_width && !component.current_length_adjust_is_scaling? && clusters > 1
 
         # This isn't perfect.  It assumes the parent component which started the textLength context
         # has a character at the end of its text nodes.  If it doesn't, the last character in its
@@ -146,7 +148,7 @@ module Prawn::SVG
         parent_spacing = spacing_enabled && !component.text_length
         spacing =
           if spacing_enabled
-            ((chunk.fixed_width - chunk.base_width) / (chunk.text.length - (parent_spacing ? 0 : 1))) + (combined_kerning_and_letter_spacing || 0)
+            ((chunk.fixed_width - chunk.base_width) / (clusters - (parent_spacing ? 0 : 1))) + (combined_kerning_and_letter_spacing || 0)
           end
 
         combined_spacing = spacing || combined_kerning_and_letter_spacing
@@ -185,20 +187,59 @@ module Prawn::SVG
     end
 
     def render_text_directly(prawn, text, font_runs, opts)
-      if font_runs.nil?
-        prawn.draw_text(text, **opts)
-      else
-        kerning = opts[:kerning]
-        x = opts[:at][0]
-        font_runs.each do |font_name, run_text|
-          draw = lambda do
-            prawn.draw_text(run_text, **opts.merge(at: [x, opts[:at][1]]))
-            # width_of omits the character spacing drawn after the run's last character
-            x += prawn.width_of(run_text, size: opts[:size], kerning: kerning) + prawn.character_spacing
+      segments = cluster_segments(font_runs || [[nil, text]])
+      return prawn.draw_text(text, **opts) if font_runs.nil? && segments.length == 1
+
+      x, y = opts[:at]
+      angle = (opts[:rotate] || 0) * Math::PI / 180
+      scale = prawn.horizontal_text_scaling / 100.0
+      at = ->(distance) { [x + (distance * scale * Math.cos(angle)), y + (distance * scale * Math.sin(angle))] }
+      width = ->(s) { prawn.width_of(s, size: opts[:size], kerning: opts[:kerning]) }
+      pen = base_centre = 0
+
+      segments.each do |font_name, segment_text, ends_cluster|
+        draw = lambda do
+          mark_centre = nonspacing_mark_centre(prawn, segment_text, opts[:size])
+
+          if mark_centre
+            prawn.draw_text(segment_text, **opts.merge(at: at.call(base_centre - mark_centre)))
+            pen += width.call(segment_text)
+          else
+            prawn.draw_text(segment_text, **opts.merge(at: at.call(pen)))
+            # width_of omits word spacing, and the character spacing drawn after the segment's last character
+            pen += width.call(segment_text) + (prawn.word_spacing * segment_text.count(' '))
+            base_centre = pen - (width.call(segment_text[-1]) / 2.0)
           end
-          font_name ? prawn.font(font_name, &draw) : draw.call
+          pen += prawn.character_spacing if ends_cluster
+        end
+        font_name ? prawn.font(font_name, &draw) : draw.call
+      end
+    end
+
+    # Splits font runs around each character inside a grapheme cluster, marking whether each segment ends one.
+    # Prawn adds character spacing after every character, but it belongs once per cluster.
+    def cluster_segments(runs)
+      starts = runs.map(&:last).join.grapheme_clusters.flat_map { |cluster| [true] + ([false] * (cluster.length - 1)) }
+      offset = 0
+
+      runs.flat_map do |font_name, run_text|
+        start = offset
+        offset += run_text.length
+        run_text.each_char.with_index(start).slice_when { |(_, i), _| !starts[i] || !starts[i + 1] }.map do |pairs|
+          [font_name, pairs.map(&:first).join, starts[pairs.last.last + 1] != false]
         end
       end
+    end
+
+    # Prawn doesn't position combining marks, so like HarfBuzz's fallback, they're centred over their base character.
+    # Returns the horizontal centre of a nonspacing mark's glyph, or nil if it isn't one or its outline is unknown.
+    def nonspacing_mark_centre(prawn, text, size)
+      return unless text.match?(/\A\p{Mn}\z/) && prawn.font.respond_to?(:ttf) && prawn.font.ttf.glyph_outlines.exists?
+
+      ttf = prawn.font.ttf
+      glyph_id = ttf.cmap.unicode.first[text.ord]
+      outline = ttf.glyph_outlines.for(glyph_id) unless glyph_id.zero?
+      outline && ((outline.x_min + outline.x_max) / 2.0 * size / ttf.header.units_per_em)
     end
 
     def split_into_font_runs(prawn, text, fallback_fonts)
