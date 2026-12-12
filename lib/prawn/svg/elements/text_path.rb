@@ -30,7 +30,8 @@ module Prawn::SVG
           total_baseline_shift = accumulated_baseline_shift + baseline_shift_offset(prawn, size)
           y_offset = (dominant_baseline_offset(prawn, size || prawn.font_size) || 0) + total_baseline_shift
 
-          current_distance = @start_offset + text_anchor_shift(calculated_width)
+          anchor = anchor_component(children) || self
+          current_distance = @start_offset + anchor.text_anchor_shift(advance_along_path(prawn, children, size))
           render_children_along_path(prawn, children, size, y_offset, current_distance)
         end
 
@@ -47,6 +48,25 @@ module Prawn::SVG
     end
 
     private
+
+    def anchor_component(children)
+      children.each do |child|
+        found = child.is_a?(Elements::TextNode) ? (child.component if child.chunks.any?) : anchor_component(child.children)
+        return found if found
+      end
+      nil
+    end
+
+    def advance_along_path(prawn, children, size)
+      children.sum do |child|
+        if child.is_a?(Elements::TextNode)
+          child.chunks.sum { |chunk| kerned_advances(prawn, child, chunk.text, chunk_fonts(chunk), size).sum }
+        else
+          child_size = child.computed_properties.numeric_font_size
+          child.with_svg_fonts(prawn) { advance_along_path(prawn, child.children, child_size) }
+        end
+      end
+    end
 
     def render_children_along_path(prawn, children, size, y_offset, current_distance)
       children.each do |child|
@@ -69,7 +89,7 @@ module Prawn::SVG
 
     def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
       text_node.chunks.each do |chunk|
-        fonts = (chunk.font_runs || [[nil, chunk.text]]).flat_map { |font, text| [font] * text.length }
+        fonts = chunk_fonts(chunk)
         advances = kerned_advances(prawn, text_node, chunk.text, fonts, size)
 
         chunk.text.each_char.with_index do |char, i|
@@ -100,12 +120,13 @@ module Prawn::SVG
       current_distance
     end
 
-    # Compute the advance width for each character, accounting for kerning
-    # with the following character. The advance is the character's own width
-    # plus any kerning adjustment with its neighbour.
+    # Compute the advance width for each character: its own width, plus any
+    # kerning adjustment with the following character, plus letter and word spacing.
     def kerned_advances(prawn, text_node, text, fonts, size)
       opts_no_kern = { size: size, kerning: false }
       opts_kern = { size: size, kerning: true }
+      letter_spacing = text_node.combined_kerning_and_letter_spacing || 0
+      word_spacing = text_node.component.word_spacing_pixels || 0
 
       text.each_char.with_index.map do |char, i|
         font = fonts[i]
@@ -115,11 +136,15 @@ module Prawn::SVG
         if next_char && fonts[i + 1] == font
           pair_width = text_node.width_of_text(prawn, "#{char}#{next_char}", runs(font, "#{char}#{next_char}"), opts_kern)
           next_width = text_node.width_of_text(prawn, next_char, runs(font, next_char), opts_no_kern)
-          char_width + (pair_width - char_width - next_width)
-        else
-          char_width
+          char_width += pair_width - char_width - next_width
         end
+
+        char_width + letter_spacing + (char == ' ' ? word_spacing : 0)
       end
+    end
+
+    def chunk_fonts(chunk)
+      (chunk.font_runs || [[nil, chunk.text]]).flat_map { |font, text| [font] * text.length }
     end
 
     # Text in the primary font is drawn without runs, which are slower.

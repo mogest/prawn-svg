@@ -164,6 +164,62 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'text-anchor width' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text text-anchor="end"><textPath href="#mypath" startOffset="200" #{attributes}>cd</textPath></text>
+        </svg>
+      SVG
+    end
+
+    def drawn_x_positions
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+      process_and_render
+      drawn
+    end
+
+    context 'with textLength' do
+      let(:attributes) { 'textLength="100"' }
+
+      it 'measures the advances drawn along the path' do
+        expect(drawn_x_positions).to eq [['c', 180.0], ['d', 190.0]]
+      end
+    end
+
+    context 'with letter-spacing' do
+      let(:attributes) { 'letter-spacing="10"' }
+
+      it 'spaces the letters and includes the spacing in the anchor width' do
+        expect(drawn_x_positions).to eq [['c', 160.0], ['d', 180.0]]
+      end
+    end
+  end
+
+  describe 'with text-anchor on a tspan inside the path' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text><textPath href="#mypath" startOffset="100"> <tspan text-anchor="end">cd</tspan>ef</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'uses the anchor of the element containing the first character' do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << (text + at[0].to_s) }
+
+      process_and_render
+
+      expect(drawn).to eq ['c60.0', 'd70.0', 'e80.0', 'f90.0']
+    end
+  end
+
   describe 'with text either side' do
     let(:svg) do
       <<~SVG

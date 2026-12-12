@@ -20,12 +20,6 @@ module Prawn::SVG
       @trailing_space
     end
 
-    def calculated_width
-      @chunks.reduce(0) do |total, chunk|
-        total + (chunk.fixed_width || chunk.base_width) + chunk.offset
-      end
-    end
-
     def total_flexible_and_fixed_width
       flexible = fixed = 0
       chunks.each do |chunk|

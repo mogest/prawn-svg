@@ -112,10 +112,6 @@ module Prawn::SVG
       renderer.render_calls(prawn, base_calls)
     end
 
-    def calculated_width
-      children.reduce(0) { |total, child| total + child.calculated_width }
-    end
-
     def text_anchor_shift(width)
       case computed_properties.text_anchor
       when 'middle' then -width / 2.0
