@@ -199,6 +199,77 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'spacing along the path' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text><textPath href="#mypath" #{attributes}>#{content}</textPath></text>
+        </svg>
+      SVG
+    end
+    let(:content) { 'abc' }
+
+    # Each character is 10 wide, and each kerned pair 2 narrower.
+    def drawn_x_positions
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, kerning: false, **| (text.length * 10.0) - (kerning ? 2 * (text.length - 1) : 0) }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0].round(6)] }
+      process_and_render
+      drawn
+    end
+
+    context 'with default kerning' do
+      let(:attributes) { '' }
+
+      it 'applies pair kerning' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 8.0], ['c', 16.0]]
+      end
+    end
+
+    context 'with font-kerning none' do
+      let(:attributes) { 'font-kerning="none"' }
+
+      it 'does not apply pair kerning' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 10.0], ['c', 20.0]]
+      end
+    end
+
+    context 'with a kerning length' do
+      let(:attributes) { 'kerning="5"' }
+
+      it 'adds the length instead of pair kerning' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 15.0], ['c', 30.0]]
+      end
+    end
+
+    context 'with negative letter-spacing' do
+      let(:attributes) { 'font-kerning="none" letter-spacing="-2"' }
+
+      it 'draws the letters closer together' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 8.0], ['c', 16.0]]
+      end
+    end
+
+    context 'with word-spacing' do
+      let(:attributes) { 'font-kerning="none" word-spacing="5"' }
+      let(:content) { 'a b' }
+
+      it 'adds the spacing after spaces' do
+        expect(drawn_x_positions).to eq [['a', 0.0], [' ', 10.0], ['b', 25.0]]
+      end
+    end
+
+    context 'with a nested tspan with its own letter-spacing' do
+      let(:attributes) { 'font-kerning="none"' }
+      let(:content) { 'a<tspan letter-spacing="5">bc</tspan>d' }
+
+      it 'spaces only the tspan letters' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 10.0], ['c', 25.0], ['d', 40.0]]
+      end
+    end
+  end
+
   describe 'with text-anchor on a tspan inside the path' do
     let(:svg) do
       <<~SVG

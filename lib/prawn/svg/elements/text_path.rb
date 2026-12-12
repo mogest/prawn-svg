@@ -120,26 +120,26 @@ module Prawn::SVG
       current_distance
     end
 
-    # Compute the advance width for each character: its own width, plus any
-    # kerning adjustment with the following character, plus letter and word spacing.
+    # Compute the advance width for each character: its own width, adjusted by any
+    # pair kerning with the following character, plus letter and word spacing.
     def kerned_advances(prawn, text_node, text, fonts, size)
-      opts_no_kern = { size: size, kerning: false }
-      opts_kern = { size: size, kerning: true }
+      kerning = text_node.component.kerning_enabled?
       letter_spacing = text_node.combined_kerning_and_letter_spacing || 0
       word_spacing = text_node.component.word_spacing_pixels || 0
 
       text.each_char.with_index.map do |char, i|
         font = fonts[i]
-        char_width = text_node.width_of_text(prawn, char, runs(font, char), opts_no_kern)
+        width = ->(s, kern) { text_node.width_of_text(prawn, s, runs(font, s), { size: size, kerning: kern }) }
         next_char = text[i + 1]
 
-        if next_char && fonts[i + 1] == font
-          pair_width = text_node.width_of_text(prawn, "#{char}#{next_char}", runs(font, "#{char}#{next_char}"), opts_kern)
-          next_width = text_node.width_of_text(prawn, next_char, runs(font, next_char), opts_no_kern)
-          char_width += pair_width - char_width - next_width
-        end
+        advance =
+          if kerning && next_char && fonts[i + 1] == font
+            width.call("#{char}#{next_char}", true) - width.call(next_char, false)
+          else
+            width.call(char, false)
+          end
 
-        char_width + letter_spacing + (char == ' ' ? word_spacing : 0)
+        advance + letter_spacing + (char == ' ' ? word_spacing : 0)
       end
     end
 
