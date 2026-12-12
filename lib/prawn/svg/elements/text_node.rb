@@ -1,6 +1,6 @@
 module Prawn::SVG
   class Elements::TextNode
-    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs)
+    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs, :anchor_shift)
 
     attr_reader :component, :chunks
     attr_accessor :text
@@ -115,6 +115,7 @@ module Prawn::SVG
     def render(prawn, size, cursor, y_offset)
       chunks.each do |chunk|
         cursor.x = chunk.x if chunk.x
+        cursor.x += chunk.anchor_shift if chunk.anchor_shift
         cursor.x += chunk.dx if chunk.dx
         cursor.y = chunk.y if chunk.y
         cursor.y -= chunk.dy if chunk.dy

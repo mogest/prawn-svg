@@ -26,24 +26,17 @@ module Prawn::SVG
       origin_y = @root_component.y_values.first
 
       @root_component.lay_out(prawn)
+      anchor_text_chunks
 
       # Clip text is drawn into a soft mask, where white marks the clipping region.
       prawn.fill_color('ffffff') if @root_component.inside_clip_path
 
-      translate_x =
-        case @root_component.computed_properties.text_anchor
-        when 'middle'
-          -@root_component.calculated_width / 2.0
-        when 'end'
-          -@root_component.calculated_width
-        end
-
       cursor = Cursor.new(0, document.sizing.output_height)
 
       if vertical_writing_mode?
-        render_vertical(prawn, renderer, cursor, translate_x, origin_x, origin_y)
+        render_vertical(prawn, renderer, cursor, origin_x, origin_y)
       else
-        @root_component.render_component(prawn, renderer, cursor, translate_x)
+        @root_component.render_component(prawn, renderer, cursor)
       end
     end
 
@@ -57,12 +50,30 @@ module Prawn::SVG
       ['vertical-rl', 'vertical-lr', 'tb-rl', 'tb'].include?(wm)
     end
 
-    def render_vertical(prawn, renderer, cursor, translate_x, origin_x, origin_y)
+    def render_vertical(prawn, renderer, cursor, origin_x, origin_y)
       origin_x ||= 0
       origin_y ||= document.sizing.output_height
 
       prawn.rotate(-90, origin: [origin_x, origin_y]) do
-        @root_component.render_component(prawn, renderer, cursor, translate_x)
+        @root_component.render_component(prawn, renderer, cursor)
+      end
+    end
+
+    # Each absolute x starts a new text chunk, anchored by the element containing its first character.
+    # Text paths anchor themselves along their path, and text following one continues unanchored from the path's end.
+    def anchor_text_chunks
+      items = []
+      build_text_node_queue(items, @root_component, stop_at: Elements::TextPath)
+      chunks = items.flat_map do |item|
+        item.is_a?(Elements::TextPath) ? [[nil, nil]] : item.chunks.map { |chunk| [item.component, chunk] }
+      end
+
+      chunks.slice_before { |_, chunk| chunk.nil? || chunk.x }.each do |group|
+        component, first = group.first
+        next unless first
+
+        width = group.sum { |_, chunk| (chunk.fixed_width || chunk.base_width) + (chunk.dx || 0) } - (first.dx || 0)
+        first.anchor_shift = component.text_anchor_shift(width)
       end
     end
 
@@ -75,15 +86,15 @@ module Prawn::SVG
       apportion_leading_and_trailing_spaces(text_nodes)
     end
 
-    def build_text_node_queue(queue, component)
+    def build_text_node_queue(queue, component, stop_at: nil)
       return unless component.children
 
       component.children.each do |element|
         case element
-        when Elements::TextNode
+        when Elements::TextNode, stop_at
           queue << element
         else
-          build_text_node_queue(queue, element)
+          build_text_node_queue(queue, element, stop_at: stop_at)
         end
       end
     end

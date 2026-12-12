@@ -86,10 +86,8 @@ module Prawn::SVG
       end
     end
 
-    def render_component(prawn, renderer, cursor, translate_x = nil, accumulated_baseline_shift = 0)
+    def render_component(prawn, renderer, cursor, accumulated_baseline_shift = 0)
       add_yield_call do
-        prawn.translate(translate_x, 0) if translate_x
-
         size = computed_properties.numeric_font_size
 
         with_svg_fonts(prawn) do
@@ -102,7 +100,7 @@ module Prawn::SVG
               child.render(prawn, size, cursor, y_offset)
             when self.class
               prawn.save_graphics_state
-              child.render_component(prawn, renderer, cursor, nil, total_baseline_shift)
+              child.render_component(prawn, renderer, cursor, total_baseline_shift)
               prawn.restore_graphics_state
             else
               raise
@@ -116,6 +114,14 @@ module Prawn::SVG
 
     def calculated_width
       children.reduce(0) { |total, child| total + child.calculated_width }
+    end
+
+    def text_anchor_shift(width)
+      case computed_properties.text_anchor
+      when 'middle' then -width / 2.0
+      when 'end' then -width
+      else 0
+      end
     end
 
     def current_length_adjust_is_scaling?

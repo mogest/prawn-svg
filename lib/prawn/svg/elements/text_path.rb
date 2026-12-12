@@ -22,7 +22,7 @@ module Prawn::SVG
       super
     end
 
-    def render_component(prawn, renderer, _cursor, _translate_x = nil, accumulated_baseline_shift = 0)
+    def render_component(prawn, renderer, cursor, accumulated_baseline_shift = 0)
       add_yield_call do
         size = computed_properties.numeric_font_size
 
@@ -30,9 +30,13 @@ module Prawn::SVG
           total_baseline_shift = accumulated_baseline_shift + baseline_shift_offset(prawn, size)
           y_offset = (dominant_baseline_offset(prawn, size || prawn.font_size) || 0) + total_baseline_shift
 
-          current_distance = @start_offset
+          current_distance = @start_offset + text_anchor_shift(calculated_width)
           render_children_along_path(prawn, children, size, y_offset, current_distance)
         end
+
+        end_x, end_y = @path_length.point_at(@path_length.total_length)
+        cursor.x = end_x
+        cursor.y = document.sizing.output_height - end_y
       end
 
       renderer.render_calls(prawn, base_calls)
@@ -70,11 +74,10 @@ module Prawn::SVG
 
         chunk.text.each_char.with_index do |char, i|
           char_width = text_node.width_of_text(prawn, char, runs(fonts[i], char), { size: size, kerning: false })
-          advance = advances[i]
-
           midpoint = current_distance + (char_width / 2.0)
+          current_distance += advances[i]
           point = @path_length.point_at(midpoint)
-          break unless point
+          next unless point
 
           mid_x, mid_y_svg, angle = point
           angle_rad = angle * Math::PI / 180.0
@@ -91,8 +94,6 @@ module Prawn::SVG
           prawn.text_rendering_mode(text_node.component.text_rendering_mode) do
             text_node.render_text_directly(prawn, char, runs(fonts[i], char), draw_opts)
           end
-
-          current_distance += advance
         end
       end
 

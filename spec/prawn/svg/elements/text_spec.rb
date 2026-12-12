@@ -120,11 +120,68 @@ describe Prawn::SVG::Elements::Text do
 
     it 'should inherit text-anchor from parent element' do
       allow(prawn).to receive(:width_of).and_return(40.0)
-      expect(prawn).to receive(:translate).with(-20.0, 0).and_call_original
-      expect(prawn).to receive(:draw_text).with(anything, hash_including(:at)).and_call_original
+      expect(prawn).to receive(:draw_text).with('Text', hash_including(at: [30.0, 586.0])).and_call_original
 
       element.process
       renderer.render_calls(prawn, element.calls)
+    end
+  end
+
+  describe 'text-anchor per text chunk' do
+    def drawn_x_positions
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+      process_and_render
+      drawn
+    end
+
+    context 'with an anchor inherited by tspans that each have an x' do
+      let(:svg) { '<text x="150" text-anchor="middle"><tspan x="150">First</tspan><tspan x="150" dy="20">Second</tspan></text>' }
+
+      it 'anchors each line separately' do
+        expect(drawn_x_positions).to eq [['First', 125.0], ['Second', 120.0]]
+      end
+    end
+
+    context 'with the anchor on the tspans' do
+      let(:svg) { '<text><tspan x="150" text-anchor="middle">First</tspan><tspan x="150" text-anchor="end">Second</tspan></text>' }
+
+      it 'uses the anchor of each tspan' do
+        expect(drawn_x_positions).to eq [['First', 125.0], ['Second', 90.0]]
+      end
+    end
+
+    context 'with mixed anchors inside a chunk' do
+      let(:svg) { '<text x="100" text-anchor="end">ab<tspan text-anchor="start">cd</tspan></text>' }
+
+      it 'uses the anchor of the element containing the first character' do
+        expect(drawn_x_positions).to eq [['ab', 60.0], ['cd', 80.0]]
+      end
+    end
+
+    context 'with a list of x values' do
+      let(:svg) { '<text x="100 120 140" text-anchor="middle">abc</text>' }
+
+      it 'centres each glyph on its own x' do
+        expect(drawn_x_positions).to eq [['a', 95.0], ['b', 115.0], ['c', 135.0]]
+      end
+    end
+
+    context 'with no x' do
+      let(:svg) { '<text text-anchor="end">abc</text>' }
+
+      it 'anchors the text at the origin' do
+        expect(drawn_x_positions).to eq [['abc', -30.0]]
+      end
+    end
+
+    context 'with a dx on the first character' do
+      let(:svg) { '<text x="100" dx="5" text-anchor="end">abc</text>' }
+
+      it 'applies the dx after anchoring' do
+        expect(drawn_x_positions).to eq [['abc', 75.0]]
+      end
     end
   end
 

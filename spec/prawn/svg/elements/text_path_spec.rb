@@ -143,6 +143,48 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with text-anchor' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text x="500" text-anchor="middle"><textPath href="#mypath" startOffset="100">ab</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'anchors the text along the path at the start offset' do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+      process_and_render
+
+      expect(drawn).to eq [['a', 90.0], ['b', 100.0]]
+    end
+  end
+
+  describe 'with text either side' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text x="100" y="20" text-anchor="end">ab<textPath href="#mypath" startOffset="100">cd</textPath>ef</text>
+        </svg>
+      SVG
+    end
+
+    it 'anchors the text before the path alone and continues after it from the end of the path' do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at] }
+
+      process_and_render
+
+      expect(drawn).to eq [['ab', [80.0, 580.0]], ['c', [80.0, 550.0]], ['d', [90.0, 550.0]], ['ef', [300.0, 550.0]]]
+    end
+  end
+
   describe 'when the referenced path is defined later' do
     let(:svg) do
       <<~SVG
@@ -213,6 +255,27 @@ describe Prawn::SVG::Elements::TextPath do
     it 'renders nothing' do
       expect(prawn).not_to receive(:draw_text)
       process_and_render
+    end
+  end
+
+  describe 'characters before path start' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+          <text text-anchor="middle"><textPath href="#mypath">cd</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'skips them and renders the rest' do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+      process_and_render
+
+      expect(drawn).to eq [['d', 0.0]]
     end
   end
 
