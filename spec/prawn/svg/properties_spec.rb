@@ -294,6 +294,19 @@ RSpec.describe Prawn::SVG::Properties do
       subject.compute_properties(other)
       expect(subject.fill).to eq Prawn::SVG::Paint.parse('none')
     end
+
+    it 'computes font-relative spacing at the declaring font-size, so descendants inherit it as is' do
+      parent = Prawn::SVG::Properties.new
+      parent.load_hash({ 'font-size' => '20', 'letter-spacing' => '1em', 'word-spacing' => '1ex', 'kerning' => '0.5em' })
+      subject.compute_properties(parent)
+
+      other.set('font-size', '40')
+      subject.compute_properties(other)
+
+      expect(subject.letter_spacing.to_pixels(nil, 40)).to eq 20
+      expect(subject.word_spacing.to_pixels(nil, 40)).to eq 10
+      expect(subject.kerning.to_pixels(nil, 40)).to eq 10
+    end
   end
 
   describe '#numeric_font_size' do

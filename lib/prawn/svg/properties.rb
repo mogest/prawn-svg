@@ -247,6 +247,11 @@ module Prawn::SVG
       @font_weight = resolve_font_weight(parent_font_weight)
       # Relative font sizes can compound beyond what's representable.
       @numeric_font_size = [calculate_numeric_font_size, Number::MAX].min
+
+      # Spacing computes to an absolute length, so descendants inherit it without rescaling to their own font-size.
+      @kerning = absolute_length(@kerning)
+      @letter_spacing = absolute_length(@letter_spacing)
+      @word_spacing = absolute_length(@word_spacing)
       nil
     end
 
@@ -293,6 +298,10 @@ module Prawn::SVG
       else
         font_stretch
       end
+    end
+
+    def absolute_length(value)
+      value.is_a?(Length) ? Length.new(value.to_pixels(nil, @numeric_font_size), nil) : value
     end
 
     def calculate_numeric_font_size
