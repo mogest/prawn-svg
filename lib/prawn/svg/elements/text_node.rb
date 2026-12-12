@@ -76,10 +76,9 @@ module Prawn::SVG
           text_to_draw = font_runs.map(&:last).join
         end
 
-        kerning_spacing = text_to_draw.length > 1 ? (component.kerning_pixels || 0) * (text_to_draw.length - 1) : 0
-        letter_spacing = text_to_draw.length > 1 ? (component.letter_spacing_pixels || 0) * (text_to_draw.length - 1) : 0
+        character_spacing = (combined_kerning_and_letter_spacing || 0) * text_to_draw.length
         word_spacing = (component.word_spacing_pixels || 0) * text_to_draw.count(' ')
-        base_width = width_of_text(prawn, text_to_draw, font_runs, opts) + kerning_spacing + letter_spacing + word_spacing
+        base_width = width_of_text(prawn, text_to_draw, font_runs, opts) + character_spacing + word_spacing
 
         offset = dx ? [0, dx].max : 0
 
@@ -146,7 +145,7 @@ module Prawn::SVG
         parent_spacing = spacing_enabled && !component.text_length
         spacing =
           if spacing_enabled
-            ((chunk.fixed_width - chunk.base_width) / (chunk.text.length - (parent_spacing ? 0 : 1))) + (component.kerning_pixels || 0) + (component.letter_spacing_pixels || 0)
+            ((chunk.fixed_width - chunk.base_width) / (chunk.text.length - (parent_spacing ? 0 : 1))) + (combined_kerning_and_letter_spacing || 0)
           end
 
         combined_spacing = spacing || combined_kerning_and_letter_spacing
@@ -191,16 +190,12 @@ module Prawn::SVG
         kerning = opts[:kerning]
         x = opts[:at][0]
         font_runs.each do |font_name, run_text|
-          run_opts = opts.merge(at: [x, opts[:at][1]])
-          if font_name
-            prawn.font(font_name) do
-              prawn.draw_text(run_text, **run_opts)
-              x += prawn.width_of(run_text, size: opts[:size], kerning: kerning)
-            end
-          else
-            prawn.draw_text(run_text, **run_opts)
-            x += prawn.width_of(run_text, size: opts[:size], kerning: kerning)
+          draw = lambda do
+            prawn.draw_text(run_text, **opts.merge(at: [x, opts[:at][1]]))
+            # width_of omits the character spacing drawn after the run's last character
+            x += prawn.width_of(run_text, size: opts[:size], kerning: kerning) + prawn.character_spacing
           end
+          font_name ? prawn.font(font_name, &draw) : draw.call
         end
       end
     end

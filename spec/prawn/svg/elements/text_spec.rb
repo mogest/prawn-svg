@@ -185,6 +185,32 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'letter-spacing after the last character' do
+    def drawn_x_positions
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+      process_and_render
+      drawn
+    end
+
+    context 'with text-anchor end' do
+      let(:svg) { '<text x="200" text-anchor="end" letter-spacing="10">ab</text>' }
+
+      it 'includes it in the anchored width' do
+        expect(drawn_x_positions).to eq [['ab', 160.0]]
+      end
+    end
+
+    context 'before a sibling' do
+      let(:svg) { '<text letter-spacing="10">a<tspan>b</tspan>c</text>' }
+
+      it 'advances past it' do
+        expect(drawn_x_positions).to eq [['a', 0.0], ['b', 20.0], ['c', 40.0]]
+      end
+    end
+  end
+
   describe 'relative font-size and font-weight' do
     let(:svg) { '<text font-size="2em" font-weight="bolder">Hi</text>' }
 
@@ -584,6 +610,20 @@ describe Prawn::SVG::Elements::Text do
 
         expect(drawn).to include(['Hello ', 'Helvetica'])
         expect(drawn).to include(["\u0167", 'Open Sans'])
+      end
+    end
+
+    context 'with letter-spacing' do
+      let(:svg) { "<text font-family=\"sans-serif, 'Open Sans'\" letter-spacing=\"10\">ab\u0167</text>" }
+
+      it 'starts each run after the spacing following the previous run' do
+        drawn = []
+        allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0]] }
+
+        process_and_render
+
+        ab_width = prawn.font('Helvetica').compute_width_of('ab', size: 16, kerning: true)
+        expect(drawn).to eq [['ab', 0], ["\u0167", ab_width + 20]]
       end
     end
 
