@@ -285,6 +285,15 @@ describe Prawn::SVG::Elements::TextPath do
       end
     end
 
+    context 'with word-spacing and a no-break space' do
+      let(:attributes) { 'font-kerning="none" word-spacing="5"' }
+      let(:content) { "a\u00A0b" }
+
+      it 'adds the spacing after it' do
+        expect(drawn_x_positions).to eq [['a', 0.0], [' ', 10.0], ['b', 25.0]]
+      end
+    end
+
     context 'with a nested tspan with its own letter-spacing' do
       let(:attributes) { 'font-kerning="none"' }
       let(:content) { 'a<tspan letter-spacing="5">bc</tspan>d' }

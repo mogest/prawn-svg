@@ -254,6 +254,19 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'word-spacing with a no-break space' do
+    let(:svg) { "<text word-spacing=\"10\" text-anchor=\"end\" x=\"100\">a\u00A0b</text>" }
+
+    it 'applies it as to a space' do
+      drawn = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, **| drawn << [text, at[0], prawn.word_spacing] }
+      process_and_render
+
+      expect(drawn).to eq [['a b', 60.0, 10]]
+    end
+  end
+
   describe 'relative font-size and font-weight' do
     let(:svg) { '<text font-size="2em" font-weight="bolder">Hi</text>' }
 

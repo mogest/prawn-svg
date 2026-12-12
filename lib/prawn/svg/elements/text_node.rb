@@ -34,7 +34,8 @@ module Prawn::SVG
     end
 
     def lay_out(prawn)
-      remaining_text = @text
+      # Prawn applies word spacing to U+0020 only, so draw no-break spaces as spaces.
+      remaining_text = component.word_spacing_pixels ? @text.tr("\u00A0", ' ') : @text
       @chunks = []
 
       while remaining_text != ''
