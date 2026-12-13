@@ -285,6 +285,20 @@ RSpec.describe Prawn::SVG::Properties do
       expect(subject.color).to eq Prawn::SVG::Color::RGB.new('ff0000')
     end
 
+    it "adds a descendant's text-decoration to its ancestor's" do
+      subject.set('text-decoration', 'underline')
+      other.set('text-decoration', 'line-through')
+      subject.compute_properties(other)
+      expect(subject.text_decoration).to eq 'line-through underline'
+    end
+
+    it "keeps an ancestor's text-decoration when a descendant's is none" do
+      subject.set('text-decoration', 'overline')
+      other.set('text-decoration', 'none')
+      subject.compute_properties(other)
+      expect(subject.text_decoration).to eq 'overline'
+    end
+
     it "doesn't let an ancestor's !important value override a descendant's value" do
       parent = Prawn::SVG::Properties.new
       parent.set('fill', 'red', important: true)

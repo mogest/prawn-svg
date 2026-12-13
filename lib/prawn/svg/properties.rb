@@ -225,6 +225,7 @@ module Prawn::SVG
     def compute_properties(other)
       parent_font_stretch = @font_stretch_before_relative || font_stretch
       parent_font_weight = font_weight
+      parent_text_decoration = text_decoration
 
       PROPERTY_CONFIGS.each do |config|
         value = other.send(config.attr)
@@ -245,6 +246,7 @@ module Prawn::SVG
 
       @font_stretch = resolve_font_stretch(parent_font_stretch)
       @font_weight = resolve_font_weight(parent_font_weight)
+      @text_decoration = combine_text_decorations(parent_text_decoration)
       # Relative font sizes can compound beyond what's representable.
       @numeric_font_size = [calculate_numeric_font_size, Number::MAX].min
 
@@ -285,6 +287,12 @@ module Prawn::SVG
       else
         font_weight
       end
+    end
+
+    # Decorations aren't inherited, but apply to all descendant text, so a descendant can only add to them.
+    def combine_text_decorations(parent_decoration)
+      lines = "#{parent_decoration} #{text_decoration}".split - ['none']
+      lines.empty? ? 'none' : lines.uniq.sort.join(' ')
     end
 
     def resolve_font_stretch(parent_stretch)
