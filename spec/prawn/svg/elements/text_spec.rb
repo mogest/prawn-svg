@@ -41,6 +41,20 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'rendering a tspan with a mask twice' do
+    let(:svg) do
+      '<svg><mask id="m"><rect width="10" height="10" fill="white"/></mask><text id="t">a<tspan mask="url(#m)">b</tspan></text></svg>'
+    end
+
+    it 'draws the mask content on every render' do
+      Prawn::SVG::Elements::Root.new(document, document.root, []).process
+      text = document.elements_by_id['t']
+      expect(prawn).to receive(:rectangle).twice.and_call_original
+
+      2.times { text.render(prawn, renderer) }
+    end
+  end
+
   describe 'coordinate lists' do
     let(:svg) { '<text x=" 10, 20 " y="  30">Hi</text>' }
 

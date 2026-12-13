@@ -93,8 +93,8 @@ module Prawn
         calls.each do |call, arguments, kwarguments, children|
           skip = false
 
-          rewrite_call_arguments(prawn, call, arguments, kwarguments, children) do
-            issue_prawn_command(prawn, children) if children.any?
+          rewrite_call_arguments(prawn, call, arguments, kwarguments, children) do |issue_children = true|
+            issue_prawn_command(prawn, children) if issue_children
             skip = true
           end
 
@@ -201,13 +201,10 @@ module Prawn
         when 'soft_mask'
           with_large_page_dimensions(prawn) do
             prawn.soft_mask do
-              issue_prawn_command(prawn, children) if children.any?
+              issue_prawn_command(prawn, children)
             end
           end
-          # Clear children so issue_prawn_command doesn't re-process them
-          # after soft_mask has already rendered them above.
-          children.clear
-          yield
+          yield false
 
         when 'svg:render_gradient'
           type = arguments.first
