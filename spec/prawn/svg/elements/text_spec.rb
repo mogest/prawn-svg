@@ -771,6 +771,28 @@ describe Prawn::SVG::Elements::Text do
       end
     end
 
+    describe 'on stroked text' do
+      let(:svg) { '<text fill="red" stroke="blue" text-decoration="underline">a</text>' }
+
+      it 'fills and strokes the line like the text' do
+        expect(prawn).to receive(:fill_rectangle).once.and_call_original
+        expect(prawn).to receive(:stroke_rectangle).once.and_call_original
+
+        process_and_render
+      end
+    end
+
+    describe 'on unfilled stroked text' do
+      let(:svg) { '<text fill="none" stroke="blue" text-decoration="underline">a</text>' }
+
+      it 'only strokes the line' do
+        expect(prawn).to receive(:stroke_rectangle).once.and_call_original
+        expect(prawn).not_to receive(:fill_rectangle)
+
+        process_and_render
+      end
+    end
+
     describe 'multiple decorations' do
       let(:svg) { '<text text-decoration="underline line-through">decorated</text>' }
 

@@ -209,6 +209,24 @@ describe Prawn::SVG::Elements::TextPath do
         [[top, (600 - a).round(2)], [top, (600 - a - b).round(2)], [bottom, (600 - a - b).round(2)], [bottom, (600 - a).round(2)]]
       ]
     end
+
+    context 'when the text is stroked' do
+      let(:svg) do
+        <<~SVG
+          <svg xmlns="http://www.w3.org/2000/svg">
+            <defs><path id="mypath" d="M 0,100 L 300,100"/></defs>
+            <text font-size="10" fill="none" stroke="black" text-decoration="underline"><textPath href="#mypath">ab</textPath></text>
+          </svg>
+        SVG
+      end
+
+      it 'strokes the underline under each glyph like the text, without filling it' do
+        expect(prawn).to receive(:stroke_polygon).twice.and_call_original
+        expect(prawn).not_to receive(:fill_polygon)
+
+        process_and_render
+      end
+    end
   end
 
   describe 'with an underline and a line-through' do

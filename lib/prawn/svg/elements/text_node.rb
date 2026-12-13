@@ -99,7 +99,8 @@ module Prawn::SVG
     end
 
     def render(prawn, size, cursor, y_offset)
-      under_text, over_text = component.inside_clip_path ? [[], []] : decoration_lines(prawn, size).partition { |*, over| !over }
+      paint = decoration_paint
+      under_text, over_text = decoration_lines(prawn, size).partition { |*, over| !over }
 
       chunks.each do |chunk|
         cursor.x = chunk.x if chunk.x
@@ -110,7 +111,7 @@ module Prawn::SVG
 
         width = chunk.fixed_width || chunk.base_width
 
-        render_decorations(prawn, under_text, cursor, y_offset, width)
+        render_decorations(prawn, paint, under_text, cursor, y_offset, width)
         render_link_annotation(prawn, size, cursor, y_offset, width) unless component.inside_clip_path
 
         kerning = component.kerning_enabled?
@@ -132,7 +133,7 @@ module Prawn::SVG
           end
         end
 
-        render_decorations(prawn, over_text, cursor, y_offset, width)
+        render_decorations(prawn, paint, over_text, cursor, y_offset, width)
 
         cursor.x += chunk.fixed_width || chunk.base_width
       end
@@ -260,6 +261,8 @@ module Prawn::SVG
     # Each decoration line's top edge above the baseline, its thickness, and whether it's painted over the text.
     # Line-throughs are painted over it, and underlines and overlines under it.
     def decoration_lines(prawn, size)
+      return [] if decoration_paint.empty?
+
       decoration = component.computed_properties.text_decoration
 
       DECORATION_METRICS.filter_map do |name, metrics|
@@ -270,9 +273,17 @@ module Prawn::SVG
       end
     end
 
-    def render_decorations(prawn, lines, cursor, y_offset, width)
-      lines.each do |top, thickness|
-        prawn.fill_rectangle [cursor.x, cursor.y + (y_offset || 0) + top], width, thickness
+    # Filling and stroking separately, as the renderer does for paths, as PDFium mishandles stroke opacity otherwise.
+    DECORATION_PAINT = { fill: %w[fill], stroke: %w[stroke], fill_stroke: %w[fill stroke] }.freeze
+
+    # Decorations are painted like their text: filled, stroked or both.  These are prefixes of prawn's shape methods.
+    def decoration_paint
+      component.inside_clip_path ? [] : DECORATION_PAINT.fetch(component.text_rendering_mode, [])
+    end
+
+    def render_decorations(prawn, paint, lines, cursor, y_offset, width)
+      lines.product(paint).each do |(top, thickness), operation|
+        prawn.public_send "#{operation}_rectangle", [cursor.x, cursor.y + (y_offset || 0) + top], width, thickness
       end
     end
 
