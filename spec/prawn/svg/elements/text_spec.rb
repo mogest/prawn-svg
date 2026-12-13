@@ -486,6 +486,45 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'textLength with lengthAdjust spacingAndGlyphs and dx' do
+    let(:drawn) { [] }
+    let(:width) { ->(text) { prawn.width_of(text, size: 16, kerning: true) } }
+
+    before do
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, opts[:at][0], prawn.horizontal_text_scaling]
+        method.call(text, **opts)
+      end
+    end
+
+    context 'with a dx between the characters' do
+      let(:svg) { '<text dx="10" textLength="200" lengthAdjust="spacingAndGlyphs">ab<tspan dx="20">cd</tspan></text>' }
+
+      it 'stretches the dx gap along with the glyphs, but not the leading dx' do
+        process_and_render
+
+        scale = 190 / (width.call('ab') + 20 + width.call('cd'))
+        expect(drawn.map(&:first)).to eq %w[ab cd]
+        expect(drawn[0][1]).to eq 10
+        expect(drawn[1][1]).to be_within(1e-9).of(10 + ((width.call('ab') + 20) * scale))
+        expect(drawn.map(&:last)).to all(be_within(1e-9).of(scale * 100))
+        expect(drawn[1][1] + (width.call('cd') * scale)).to be_within(1e-9).of(200)
+      end
+    end
+
+    context 'with a negative dx' do
+      let(:svg) { '<text textLength="200" lengthAdjust="spacingAndGlyphs">ab<tspan dx="-5">cd</tspan></text>' }
+
+      it 'shrinks the overlap along with the glyphs' do
+        process_and_render
+
+        scale = 200 / (width.call('ab') - 5 + width.call('cd'))
+        expect(drawn[1][1]).to be_within(1e-9).of((width.call('ab') - 5) * scale)
+        expect(drawn[1][1] + (width.call('cd') * scale)).to be_within(1e-9).of(200)
+      end
+    end
+  end
+
   describe 'letter-spacing' do
     let(:svg) { '<text letter-spacing="5">spaced</text>' }
 

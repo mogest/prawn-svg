@@ -83,7 +83,7 @@ module Prawn::SVG
       if @text_length
         flexible_width, fixed_width = total_flexible_and_fixed_width
 
-        fit_to_text_length(flexible_width, [@text_length - fixed_width, 0].max) if flexible_width.positive?
+        fit_to_text_length(flexible_width, fixed_width) if flexible_width.positive?
       end
     end
 
@@ -264,12 +264,24 @@ module Prawn::SVG
     end
 
     # lengthAdjust="spacing" spreads the extra space evenly between the characters, so their advances total textLength.
-    def fit_to_text_length(flexible_width, target_width)
+    # lengthAdjust="spacingAndGlyphs" stretches the glyphs and, like Chromium, the dx gaps between them.
+    def fit_to_text_length(flexible_width, fixed_width)
       chunks = flexible_chunks
 
       if @length_adjust == 'spacingAndGlyphs'
-        chunks.each { |chunk| chunk.fixed_width = chunk.base_width * target_width / flexible_width }
+        first = all_chunks.first
+        gapped = chunks.reject { |chunk| chunk.equal?(first) }
+        stretchable_width = flexible_width + gapped.sum { |chunk| chunk.dx || 0 }
+        return unless stretchable_width.positive?
+
+        scale = [@text_length - fixed_width + gapped.sum(&:offset), 0].max / stretchable_width
+        chunks.each { |chunk| chunk.fixed_width = chunk.base_width * scale }
+        gapped.each do |chunk|
+          chunk.dx *= scale if chunk.dx
+          chunk.offset *= scale
+        end
       else
+        target_width = [@text_length - fixed_width, 0].max
         gaps = chunks.sum { |chunk| chunk.text.grapheme_clusters.length } - 1
         spacing = gaps.positive? ? (target_width - flexible_width) / gaps : 0
         chunks.each do |chunk|
@@ -280,10 +292,12 @@ module Prawn::SVG
       end
     end
 
+    def all_chunks
+      @children.flat_map { |child| child.is_a?(Elements::TextNode) ? child.chunks : child.all_chunks }
+    end
+
     def flexible_chunks
-      @children.flat_map do |child|
-        child.is_a?(Elements::TextNode) ? child.chunks.reject(&:fixed_width) : child.flexible_chunks
-      end
+      all_chunks.reject(&:fixed_width)
     end
 
     # overridden from Base, we don't want to call fill/stroke as draw_text does this for us
