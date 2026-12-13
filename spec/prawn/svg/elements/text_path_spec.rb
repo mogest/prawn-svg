@@ -184,6 +184,27 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with text-decoration' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,100 L 300,100"/></defs>
+          <text font-size="10" text-decoration="underline" letter-spacing="2"><textPath href="#mypath">ab</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'underlines each glyph across its advance' do
+      rectangles = []
+      allow(prawn).to receive(:fill_rectangle) { |point, width, _height| rectangles << [point[0].round(2), width.round(2)] }
+
+      process_and_render
+
+      a, b = %w[a b].map { |char| prawn.width_of(char, size: 10) + 2 }
+      expect(rectangles).to eq [[0, a.round(2)], [a.round(2), b.round(2)]]
+    end
+  end
+
   describe 'with a link' do
     let(:svg) do
       <<~SVG

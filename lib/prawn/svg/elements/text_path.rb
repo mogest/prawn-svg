@@ -88,6 +88,9 @@ module Prawn::SVG
     end
 
     def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
+      component = text_node.component
+      decorated = !inside_clip_path && (component.state.anchor_href || component.computed_properties.text_decoration != 'none')
+
       text_node.chunks.each do |chunk|
         clusters = chunk_clusters(chunk)
         advances = kerned_advances(prawn, text_node, clusters, size)
@@ -108,16 +111,18 @@ module Prawn::SVG
           py_svg = mid_y_svg - (half_width * Math.sin(angle_rad))
           py = document.sizing.output_height - py_svg
 
-          if text_node.component.state.anchor_href && !inside_clip_path
+          if decorated
             prawn.rotate(-angle, origin: [px, py]) do
-              text_node.render_link_annotation(prawn, size, Elements::Text::Cursor.new(px, py), y_offset, char_width)
+              cursor = Elements::Text::Cursor.new(px, py)
+              text_node.render_decorations(prawn, size, cursor, y_offset, advances[i])
+              text_node.render_link_annotation(prawn, size, cursor, y_offset, char_width)
             end
           end
 
           at = [px + (y_offset * Math.sin(angle_rad)), py + (y_offset * Math.cos(angle_rad))]
           draw_opts = { size: size, at: at, rotate: -angle }
 
-          prawn.text_rendering_mode(text_node.component.text_rendering_mode) do
+          prawn.text_rendering_mode(component.text_rendering_mode) do
             text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
           end
         end
