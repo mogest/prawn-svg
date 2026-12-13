@@ -91,6 +91,8 @@ module Prawn
 
       def issue_prawn_command(prawn, calls)
         calls.each do |call, arguments, kwarguments, children|
+          # Calls can be issued more than once, so rewriting their arguments mustn't change the originals.
+          arguments = arguments.dup
           skip = false
 
           rewrite_call_arguments(prawn, call, arguments, kwarguments, children) do |issue_children = true|

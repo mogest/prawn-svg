@@ -59,6 +59,23 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'rendering scaled text twice' do
+    let(:svg) { '<text transform="scale(2)">a</text>' }
+
+    it 'applies the same transformation each time' do
+      matrices = []
+      allow(prawn).to receive(:transformation_matrix).and_wrap_original do |method, *args, &block|
+        matrices << args
+        method.call(*args, &block)
+      end
+
+      element.process
+      2.times { element.render(prawn, renderer) }
+
+      expect(matrices).to eq [[2.0, 0.0, 0.0, 2.0, 0.0, -792.0]] * 2
+    end
+  end
+
   describe 'rendering a tspan with a mask twice' do
     let(:svg) do
       '<svg><mask id="m"><rect width="10" height="10" fill="white"/></mask><text id="t">a<tspan mask="url(#m)">b</tspan></text></svg>'
