@@ -1,10 +1,11 @@
 module Prawn::SVG
   class Elements::TextComponent < Elements::DirectRenderBase
     attr_reader :children, :parent_component
-    attr_reader :x_values, :y_values, :dx, :dy, :rotation, :text_length, :length_adjust
+    attr_reader :x_values, :y_values, :text_length, :length_adjust
     attr_reader :font, :fallback_fonts
-    attr_reader :inside_clip_path
-    attr_accessor :carried_offsets
+    attr_reader :inside_clip_path, :positions
+
+    Positions = Struct.new(:x, :y, :dx, :dy, :rotation, :carried_offsets)
 
     def initialize(document, source, _calls, state, parent_component = nil)
       if parent_component.nil? && source.name != 'text'
@@ -69,7 +70,10 @@ module Prawn::SVG
       end
     end
 
+    # Laying out consumes a copy of the position lists, so the text can be laid out again for each render.
     def lay_out(prawn)
+      @positions = Positions.new(@x_values.dup, @y_values.dup, @dx.dup, @dy.dup, @rotation.dup)
+
       with_svg_fonts(prawn) do
         @children.each do |child|
           child.lay_out(prawn)

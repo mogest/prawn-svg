@@ -41,6 +41,24 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'rendering text with position lists twice' do
+    let(:svg) { %(<text x="10 20" y="30" dx="1 2 3 0 0 0 0 7" rotate="5 6">ab<tspan x="40" dy="4">cd</tspan>efe\u0301</text>) }
+
+    it 'positions the glyphs the same way each time' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, opts[:at], opts[:rotate]]
+        method.call(text, **opts)
+      end
+
+      element.process
+      2.times { element.render(prawn, renderer) }
+
+      expect(drawn.length).to eq 14
+      expect(drawn.last(7)).to eq drawn.first(7)
+    end
+  end
+
   describe 'rendering a tspan with a mask twice' do
     let(:svg) do
       '<svg><mask id="m"><rect width="10" height="10" fill="white"/></mask><text id="t">a<tspan mask="url(#m)">b</tspan></text></svg>'

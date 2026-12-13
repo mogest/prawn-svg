@@ -25,7 +25,6 @@ module Prawn::SVG
       origin_x = @root_component.x_values.first
       origin_y = @root_component.y_values.first
 
-      @root_component.carried_offsets = nil
       @root_component.lay_out(prawn)
       anchor_text_chunks
 

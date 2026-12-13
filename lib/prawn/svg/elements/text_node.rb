@@ -46,7 +46,7 @@ module Prawn::SVG
         # another text node.
         cluster = remaining_text[/\X/]
         x, y, dx, dy, rotate = shift_position_values
-        carried_dx, carried_dy = root.carried_offsets
+        carried_dx, carried_dy = root.positions.carried_offsets
         dx = sum_offsets([dx, carried_dx])
         dy = sum_offsets([dy, carried_dy])
         carried_dx = carried_dy = nil
@@ -55,7 +55,7 @@ module Prawn::SVG
           carried_dx = sum_offsets([carried_dx, other_dx])
           carried_dy = sum_offsets([carried_dy, other_dy])
         end
-        root.carried_offsets = [carried_dx, carried_dy]
+        root.positions.carried_offsets = [carried_dx, carried_dy]
 
         remaining = carried_dx || carried_dy || rotate&.nonzero? || position_values_remaining?
         rotate = (-rotate if rotate&.nonzero?)
@@ -86,8 +86,8 @@ module Prawn::SVG
           # The last rotation in a list applies to the characters after it, so shift out those just drawn.
           shift = remaining_text.length - cluster.length
           components.each do |comp|
-            count = [shift, comp.rotation.length - 1].min
-            comp.rotation.shift(count) if count.positive?
+            count = [shift, comp.positions.rotation.length - 1].min
+            comp.positions.rotation.shift(count) if count.positive?
           end
 
           break
@@ -315,24 +315,25 @@ module Prawn::SVG
     # Each component's lists hold values for its characters in turn, and the innermost component's value is used.
     def shift_position_values
       x = y = dx = dy = rotate = nil
-      components.each do |comp|
-        shifted = comp.x_values.shift
+      components.map(&:positions).each do |positions|
+        shifted = positions.x.shift
         x ||= shifted
-        shifted = comp.y_values.shift
+        shifted = positions.y.shift
         y ||= shifted
-        shifted = comp.dx.shift
+        shifted = positions.dx.shift
         dx ||= shifted
-        shifted = comp.dy.shift
+        shifted = positions.dy.shift
         dy ||= shifted
-        shifted = comp.rotation.length > 1 ? comp.rotation.shift : comp.rotation.first
+        shifted = positions.rotation.length > 1 ? positions.rotation.shift : positions.rotation.first
         rotate ||= shifted
       end
       [x, y, dx, dy, rotate]
     end
 
     def position_values_remaining?
-      rotation = components.map(&:rotation).find(&:any?)
-      (rotation && rotation != [0]) || components.any? { |comp| comp.x_values.any? || comp.y_values.any? || comp.dx.any? || comp.dy.any? }
+      lists = components.map(&:positions)
+      rotation = lists.map(&:rotation).find(&:any?)
+      (rotation && rotation != [0]) || lists.any? { |positions| [positions.x, positions.y, positions.dx, positions.dy].any?(&:any?) }
     end
 
     def sum_offsets(offsets)
