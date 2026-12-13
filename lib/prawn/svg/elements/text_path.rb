@@ -28,11 +28,10 @@ module Prawn::SVG
 
         with_svg_fonts(prawn) do
           total_baseline_shift = accumulated_baseline_shift + baseline_shift_offset(prawn, size)
-          y_offset = (dominant_baseline_offset(prawn, size || prawn.font_size) || 0) + total_baseline_shift
 
           anchor = anchor_component(children) || self
           current_distance = @start_offset + anchor.text_anchor_shift(advance_along_path(prawn, children, size))
-          render_children_along_path(prawn, renderer, children, size, y_offset, current_distance)
+          render_children_along_path(prawn, renderer, children, size, total_baseline_shift, current_distance)
         end
 
         end_x, end_y = @path_length.point_at(@path_length.total_length)
@@ -66,18 +65,19 @@ module Prawn::SVG
       end
     end
 
-    def render_children_along_path(prawn, renderer, children, size, y_offset, current_distance)
+    def render_children_along_path(prawn, renderer, children, size, baseline_shift, current_distance)
       children.each do |child|
         case child
         when Elements::TextNode
+          y_offset = (child.component.dominant_baseline_offset(prawn, size || prawn.font_size) || 0) + baseline_shift
           current_distance = render_text_node_along_path(prawn, child, size, y_offset, current_distance)
         when Elements::TextComponent
           prawn.save_graphics_state
           child.render_base_calls(prawn, renderer) do
             child_size = child.computed_properties.numeric_font_size
             child.with_svg_fonts(prawn) do
-              child_y_offset = child.dominant_baseline_offset(prawn, child_size || prawn.font_size) || 0
-              current_distance = render_children_along_path(prawn, renderer, child.children, child_size, child_y_offset, current_distance)
+              child_shift = baseline_shift + child.baseline_shift_offset(prawn, child_size)
+              current_distance = render_children_along_path(prawn, renderer, child.children, child_size, child_shift, current_distance)
             end
           end
           prawn.restore_graphics_state

@@ -164,6 +164,26 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with baseline-shift on the path and nested tspans' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,100 L 300,100"/></defs>
+          <text font-size="10"><textPath href="#mypath" baseline-shift="2">a<tspan baseline-shift="8">b<tspan baseline-shift="-50%" font-size="6">c</tspan></tspan></textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'accumulates the shifts' do
+      drawn = []
+      allow(prawn).to receive(:draw_text) { |_text, **opts| drawn << opts[:at][1] }
+
+      process_and_render
+
+      expect(drawn).to eq [502, 510, 507]
+    end
+  end
+
   describe 'with a link' do
     let(:svg) do
       <<~SVG
