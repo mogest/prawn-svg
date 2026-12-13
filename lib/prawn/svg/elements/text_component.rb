@@ -147,24 +147,23 @@ module Prawn::SVG
       end
     end
 
-    # Percentages are relative to the font-size (CSS Text 4).
     def letter_spacing_pixels
-      letter_spacing = computed_properties.letter_spacing
-      return if letter_spacing == 'normal'
-
-      font_size = computed_properties.numeric_font_size
-      letter_spacing.to_pixels(font_size, font_size)
+      spacing_pixels(computed_properties.letter_spacing)
     end
 
     def word_spacing_pixels
-      if computed_properties.word_spacing == 'normal'
-        nil
-      else
-        x_pixels(computed_properties.word_spacing)
-      end
+      spacing_pixels(computed_properties.word_spacing)
     end
 
     protected
+
+    # Percentages are relative to the font-size (CSS Text 4).
+    def spacing_pixels(spacing)
+      return if spacing == 'normal'
+
+      font_size = computed_properties.numeric_font_size
+      spacing.to_pixels(font_size, font_size)
+    end
 
     def build_text_node(child)
       document.work_budget.record(child.value.length)

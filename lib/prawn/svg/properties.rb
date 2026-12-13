@@ -48,7 +48,7 @@ module Prawn::SVG
       'font-kerning'       => Config.new('auto', true, %w[auto normal none]),
       'kerning'            => Config.new('auto', true, [:length, 'auto']),
       'letter-spacing'     => Config.new('normal', true, [:length, :percentage, 'normal']),
-      'word-spacing'       => Config.new('normal', true, [:length, 'normal']),
+      'word-spacing'       => Config.new('normal', true, [:length, :percentage, 'normal']),
       'marker-end'         => Config.new('none', true, [:funciri, 'none']),
       'marker-mid'         => Config.new('none', true, [:funciri, 'none']),
       'marker-start'       => Config.new('none', true, [:funciri, 'none']),

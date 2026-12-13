@@ -268,6 +268,15 @@ describe Prawn::SVG::Elements::TextPath do
       end
     end
 
+    context 'with percentage word-spacing' do
+      let(:attributes) { 'font-kerning="none" font-size="20" word-spacing="25%"' }
+      let(:content) { 'a b' }
+
+      it 'resolves it against the font-size' do
+        expect(drawn_x_positions).to eq [['a', 0.0], [' ', 10.0], ['b', 25.0]]
+      end
+    end
+
     context 'with negative letter-spacing' do
       let(:attributes) { 'font-kerning="none" letter-spacing="-2"' }
 
