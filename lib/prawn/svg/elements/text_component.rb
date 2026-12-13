@@ -360,8 +360,7 @@ module Prawn::SVG
       when 'sub'
         -sub_super_offset(prawn, font_size)
       when Percentage
-        parent_font_size = parent_component&.computed_properties&.numeric_font_size || font_size
-        value.to_factor * parent_font_size
+        value.to_factor * font_size
       when Length
         value.to_pixels(nil, font_size)
       else

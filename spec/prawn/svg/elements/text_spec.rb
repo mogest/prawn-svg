@@ -1272,11 +1272,11 @@ describe Prawn::SVG::Elements::Text do
     context 'with a percentage value' do
       let(:svg) do
         <<~SVG
-          <text font-size="20">Normal<tspan baseline-shift="50%">shifted</tspan>after</text>
+          <text font-size="20">Normal<tspan baseline-shift="50%" font-size="10">shifted</tspan>after</text>
         SVG
       end
 
-      it 'shifts text by the percentage of font size' do
+      it "shifts text by the percentage of the element's own font size" do
         positions = []
         allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
           positions << [text, opts[:at]]
@@ -1288,7 +1288,7 @@ describe Prawn::SVG::Elements::Text do
         normal_y = positions.find { |t, _| t == 'Normal' }[1][1]
         shifted_y = positions.find { |t, _| t == 'shifted' }[1][1]
 
-        expect(shifted_y - normal_y).to be_within(0.01).of(10.0)
+        expect(shifted_y - normal_y).to be_within(0.01).of(5.0)
       end
     end
 
