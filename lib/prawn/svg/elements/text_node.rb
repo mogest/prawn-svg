@@ -1,6 +1,6 @@
 module Prawn::SVG
   class Elements::TextNode
-    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs, :anchor_shift)
+    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs, :anchor_shift, :length_spacing)
 
     attr_reader :component, :chunks
     attr_accessor :text
@@ -119,29 +119,13 @@ module Prawn::SVG
         opts = { size: size, at: [cursor.x, cursor.y + (y_offset || 0)], kerning: kerning }
         opts[:rotate] = chunk.rotate if chunk.rotate
 
-        scaling =
-          if chunk.fixed_width && component.current_length_adjust_is_scaling?
-            chunk.fixed_width * 100 / chunk.base_width
-          else
-            100
-          end
+        scaling = chunk.fixed_width && !chunk.length_spacing ? chunk.fixed_width * 100 / chunk.base_width : 100
 
-        clusters = chunk.text.grapheme_clusters.length
-        spacing_enabled = chunk.fixed_width && !component.current_length_adjust_is_scaling? && clusters > 1
+        spacing = combined_kerning_and_letter_spacing
+        spacing = (spacing || 0) + chunk.length_spacing if chunk.length_spacing
 
-        # This isn't perfect.  It assumes the parent component which started the textLength context
-        # has a character at the end of its text nodes.  If it doesn't, the last character in its
-        # children should not take the space.  This is possible but would involve a lot more work so
-        # I will park it for now.
-        parent_spacing = spacing_enabled && !component.text_length
-        spacing =
-          if spacing_enabled
-            ((chunk.fixed_width - chunk.base_width) / (clusters - (parent_spacing ? 0 : 1))) + (combined_kerning_and_letter_spacing || 0)
-          end
-
-        combined_spacing = spacing || combined_kerning_and_letter_spacing
         prawn.horizontal_text_scaling(scaling) do
-          prawn.character_spacing(combined_spacing || prawn.character_spacing) do
+          prawn.character_spacing(spacing || prawn.character_spacing) do
             prawn.word_spacing(component.word_spacing_pixels || prawn.word_spacing) do
               prawn.text_rendering_mode(component.text_rendering_mode) do
                 render_text_directly(prawn, chunk.text, chunk.font_runs, opts)
@@ -151,10 +135,6 @@ module Prawn::SVG
         end
 
         cursor.x += chunk.fixed_width || chunk.base_width
-
-        # If we're in a textLength context for one of our parents, we'll need to add spacing
-        # to the end of our string.  See comment above for why this isn't quite right.
-        cursor.x += spacing if parent_spacing
       end
     end
 

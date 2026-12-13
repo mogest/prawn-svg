@@ -1,7 +1,7 @@
 module Prawn::SVG
   class Elements::TextComponent < Elements::DirectRenderBase
     attr_reader :children, :parent_component
-    attr_reader :x_values, :y_values, :text_length, :length_adjust
+    attr_reader :x_values, :y_values
     attr_reader :font, :fallback_fonts
     attr_reader :inside_clip_path, :positions
 
@@ -83,11 +83,7 @@ module Prawn::SVG
       if @text_length
         flexible_width, fixed_width = total_flexible_and_fixed_width
 
-        if flexible_width.positive?
-          target_width = [@text_length - fixed_width, 0].max
-          factor = target_width / flexible_width
-          apply_factor_to_base_width(factor)
-        end
+        fit_to_text_length(flexible_width, [@text_length - fixed_width, 0].max) if flexible_width.positive?
       end
     end
 
@@ -120,16 +116,6 @@ module Prawn::SVG
       when 'middle' then -width / 2.0
       when 'end' then -width
       else 0
-      end
-    end
-
-    def current_length_adjust_is_scaling?
-      if @text_length
-        @length_adjust == 'spacingAndGlyphs'
-      elsif parent_component
-        parent_component.current_length_adjust_is_scaling?
-      else
-        false
       end
     end
 
@@ -277,17 +263,26 @@ module Prawn::SVG
       [flexible, fixed]
     end
 
-    def apply_factor_to_base_width(factor)
-      @children.each do |child|
-        if child.is_a?(Elements::TextNode)
-          child.chunks.reject(&:fixed_width).each do |chunk|
-            chunk.fixed_width = chunk.base_width * factor
-          end
-        elsif child.is_a?(self.class)
-          child.apply_factor_to_base_width(factor)
-        else
-          raise
+    # lengthAdjust="spacing" spreads the extra space evenly between the characters, so their advances total textLength.
+    def fit_to_text_length(flexible_width, target_width)
+      chunks = flexible_chunks
+
+      if @length_adjust == 'spacingAndGlyphs'
+        chunks.each { |chunk| chunk.fixed_width = chunk.base_width * target_width / flexible_width }
+      else
+        gaps = chunks.sum { |chunk| chunk.text.grapheme_clusters.length } - 1
+        spacing = gaps.positive? ? (target_width - flexible_width) / gaps : 0
+        chunks.each do |chunk|
+          chunk.length_spacing = spacing
+          chunk.fixed_width = chunk.base_width + (spacing * chunk.text.grapheme_clusters.length)
         end
+        chunks.last.fixed_width -= spacing
+      end
+    end
+
+    def flexible_chunks
+      @children.flat_map do |child|
+        child.is_a?(Elements::TextNode) ? child.chunks.reject(&:fixed_width) : child.flexible_chunks
       end
     end
 

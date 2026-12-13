@@ -442,6 +442,50 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'textLength with lengthAdjust spacing across a tspan' do
+    let(:svg) { '<text textLength="100">ab<tspan>cd</tspan>e</text>' }
+
+    it 'spaces every character evenly and ends at the text length' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, opts[:at][0], prawn.character_spacing]
+        method.call(text, **opts)
+      end
+
+      process_and_render
+
+      width = ->(text) { prawn.width_of(text, size: 16, kerning: true) }
+      gap = (100 - width.call('ab') - width.call('cd') - width.call('e')) / 4
+      expect(drawn.map(&:first)).to eq %w[ab cd e]
+      expect(drawn.map { |_, x, _| x }).to eq [0, width.call('ab') + (2 * gap), width.call('ab') + width.call('cd') + (4 * gap)]
+      expect(drawn.map(&:last)).to all(be_within(1e-9).of(gap))
+      expect(drawn.last[1] + width.call('e')).to be_within(1e-9).of(100)
+    end
+  end
+
+  describe 'textLength with lengthAdjust spacing on a tspan inside another' do
+    let(:svg) { '<text textLength="200">ab<tspan textLength="50">cd</tspan>ef</text>' }
+
+    it 'fits the tspan to its own length and spreads the rest over the outer characters' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, opts[:at][0], prawn.character_spacing]
+        method.call(text, **opts)
+      end
+
+      process_and_render
+
+      width = ->(text) { prawn.width_of(text, size: 16, kerning: true) }
+      inner_gap = 50 - width.call('cd')
+      outer_gap = (200 - 50 - width.call('ab') - width.call('ef')) / 3
+      expect(drawn.map(&:first)).to eq %w[ab cd ef]
+      expect(drawn[1][1]).to be_within(1e-9).of(width.call('ab') + (2 * outer_gap))
+      expect(drawn[2][1]).to be_within(1e-9).of(drawn[1][1] + 50)
+      expect(drawn.map(&:last)).to eq [outer_gap, inner_gap, outer_gap]
+      expect(drawn[2][1] + width.call('ef') + outer_gap).to be_within(1e-9).of(200)
+    end
+  end
+
   describe 'letter-spacing' do
     let(:svg) { '<text letter-spacing="5">spaced</text>' }
 
