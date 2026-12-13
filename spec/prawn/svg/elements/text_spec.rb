@@ -269,6 +269,22 @@ describe Prawn::SVG::Elements::Text do
         expect(drawn_x_positions).to eq [['abc', 75.0]]
       end
     end
+
+    context 'with a tspan that has a y but no x' do
+      let(:svg) { '<text x="100" text-anchor="middle">ab<tspan y="20">cdef</tspan></text>' }
+
+      it 'anchors the tspan separately, from where the text before it ends before that text is anchored' do
+        expect(drawn_x_positions).to eq [['ab', 90.0], ['cdef', 100.0]]
+      end
+    end
+
+    context 'with a list of y values and one x' do
+      let(:svg) { '<text x="100" y="10 20 30" text-anchor="middle">abc</text>' }
+
+      it 'centres each glyph where it would start unanchored' do
+        expect(drawn_x_positions).to eq [['a', 95.0], ['b', 105.0], ['c', 115.0]]
+      end
+    end
   end
 
   describe 'letter-spacing after the last character' do

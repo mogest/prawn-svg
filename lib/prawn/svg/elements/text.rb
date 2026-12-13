@@ -59,8 +59,9 @@ module Prawn::SVG
       end
     end
 
-    # Each absolute x starts a new text chunk, anchored by the element containing its first character.
+    # Each absolute x or y starts a new text chunk, anchored by the element containing its first character.
     # Text paths anchor themselves along their path, and text following one continues unanchored from the path's end.
+    # A chunk without an x starts where the previous chunk ended before it was anchored, so that chunk's shift is undone.
     def anchor_text_chunks
       items = []
       build_text_node_queue(items, @root_component, stop_at: Elements::TextPath)
@@ -68,12 +69,16 @@ module Prawn::SVG
         item.is_a?(Elements::TextPath) ? [[nil, nil]] : item.chunks.map { |chunk| [item.component, chunk] }
       end
 
-      chunks.slice_before { |_, chunk| chunk.nil? || chunk.x }.each do |group|
+      previous_shift = 0
+      chunks.slice_before { |_, chunk| chunk.nil? || chunk.x || chunk.y }.each do |group|
         component, first = group.first
+        previous_shift = 0 if first.nil? || first.x
         next unless first
 
         width = group.sum { |_, chunk| (chunk.fixed_width || chunk.base_width) + (chunk.dx || 0) } - (first.dx || 0)
-        first.anchor_shift = component.text_anchor_shift { width }
+        shift = component.text_anchor_shift { width }
+        first.anchor_shift = shift - previous_shift
+        previous_shift = shift
       end
     end
 
