@@ -89,7 +89,8 @@ module Prawn::SVG
 
     def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
       component = text_node.component
-      decorated = !inside_clip_path && (component.state.anchor_href || component.computed_properties.text_decoration != 'none')
+      decoration_edges = inside_clip_path ? [] : text_node.decoration_lines(prawn, size).map { |top, thickness| [top + y_offset, top + y_offset - thickness] }
+      linked = !inside_clip_path && component.state.anchor_href
 
       text_node.chunks.each do |chunk|
         clusters = chunk_clusters(chunk)
@@ -104,23 +105,26 @@ module Prawn::SVG
 
           mid_x, mid_y_svg, angle = point
           angle_rad = angle * Math::PI / 180.0
+          sin = Math.sin(angle_rad)
+          cos = Math.cos(angle_rad)
           half_width = char_width / 2.0
 
           # Offset back from midpoint to left edge along the tangent
-          px = mid_x - (half_width * Math.cos(angle_rad))
-          py_svg = mid_y_svg - (half_width * Math.sin(angle_rad))
-          py = document.sizing.output_height - py_svg
+          px = mid_x - (half_width * cos)
+          py = document.sizing.output_height - (mid_y_svg - (half_width * sin))
+          along = ->(x, y) { [px + (x * cos) + (y * sin), py - (x * sin) + (y * cos)] }
 
-          if decorated
+          decoration_edges.each do |top, bottom|
+            prawn.fill_polygon along.call(0, top), along.call(advances[i], top), along.call(advances[i], bottom), along.call(0, bottom)
+          end
+
+          if linked
             prawn.rotate(-angle, origin: [px, py]) do
-              cursor = Elements::Text::Cursor.new(px, py)
-              text_node.render_decorations(prawn, size, cursor, y_offset, advances[i])
-              text_node.render_link_annotation(prawn, size, cursor, y_offset, char_width)
+              text_node.render_link_annotation(prawn, size, Elements::Text::Cursor.new(px, py), y_offset, char_width)
             end
           end
 
-          at = [px + (y_offset * Math.sin(angle_rad)), py + (y_offset * Math.cos(angle_rad))]
-          draw_opts = { size: size, at: at, rotate: -angle }
+          draw_opts = { size: size, at: along.call(0, y_offset), rotate: -angle }
 
           prawn.text_rendering_mode(component.text_rendering_mode) do
             text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)

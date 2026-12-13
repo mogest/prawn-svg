@@ -255,14 +255,21 @@ module Prawn::SVG
 
     DECORATION_METRICS = { 'underline' => :underline_metrics, 'overline' => :overline_metrics, 'line-through' => :strikethrough_metrics }.freeze
 
-    def render_decorations(prawn, size, cursor, y_offset, width)
+    # Each decoration line's top edge above the baseline, and its thickness.
+    def decoration_lines(prawn, size)
       decoration = component.computed_properties.text_decoration
 
-      DECORATION_METRICS.each do |name, metrics|
+      DECORATION_METRICS.filter_map do |name, metrics|
         next unless decoration.include?(name)
 
         offset, thickness = FontMetrics.public_send(metrics, prawn, size)
-        prawn.fill_rectangle [cursor.x, cursor.y + (y_offset || 0) + offset + (thickness / 2.0)], width, thickness
+        [offset + (thickness / 2.0), thickness]
+      end
+    end
+
+    def render_decorations(prawn, size, cursor, y_offset, width)
+      decoration_lines(prawn, size).each do |top, thickness|
+        prawn.fill_rectangle [cursor.x, cursor.y + (y_offset || 0) + top], width, thickness
       end
     end
 
