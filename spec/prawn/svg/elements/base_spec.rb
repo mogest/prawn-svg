@@ -449,7 +449,7 @@ describe Prawn::SVG::Elements::Base do
         <script/>
         <rect width="10" height="10"><animate/></rect>
         <g><set/></g>
-        <text x="0" y="10">hi<animateColor/><a>x</a><bar/></text>
+        <text x="0" y="10">hi<animateColor/><altGlyph>x</altGlyph><bar/></text>
         <switch><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility"/><rect width="1" height="1"/></switch>
         <symbol refX="1"/>
         <switch><script/><rect id="fallback" width="1" height="1"/></switch>
@@ -472,7 +472,7 @@ describe Prawn::SVG::Elements::Base do
         Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'animate'; ignoring"),
         Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'set'; ignoring"),
         Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'animateColor'; ignoring"),
-        Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'a' inside text tag; ignoring"),
+        Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'altGlyph' inside text tag; ignoring"),
         Prawn::SVG::Issue.new(category: :unknown, message: "Unknown tag 'bar' inside text tag; ignoring"),
         Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported attribute 'refX' on <symbol>"),
         Prawn::SVG::Issue.new(category: :unsupported, message: "Unsupported tag 'font'; ignoring")

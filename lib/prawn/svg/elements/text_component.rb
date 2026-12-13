@@ -24,10 +24,13 @@ module Prawn::SVG
       @dx = parse_wsp('dx').map { |n| x_pixels(n) }
       @dy = parse_wsp('dy').map { |n| y_pixels(n) }
       @rotation = parse_wsp('rotate').map { |n| Prawn::SVG::Number.parse(n) || 0.0 }
-      @text_length = normalize_length(attributes['textLength'])
+      @text_length = normalize_length(positioning_attribute('textLength'))
       @length_adjust = attributes['lengthAdjust']
 
       @font, @fallback_fonts = select_fonts
+
+      href = href_attribute if name == 'a'
+      state.anchor_href = href unless href.nil? || href.strip.empty?
     end
 
     # Children are built after this element's standard attributes are applied, so they inherit its stroke width and opacity.
@@ -37,14 +40,14 @@ module Prawn::SVG
           build_text_node(child)
         else
           case child.name
-          when 'tspan', 'tref'
+          when 'tspan', 'tref', 'a'
             build_child(child)
           when 'textPath'
             build_text_path(child)
           when 'title', 'desc', 'metadata', *Elements::REPORTED_BY_PARENT_ELEMENTS
             []
-          when 'a', 'altGlyph'
-            add_issue(:unsupported, "Unsupported tag '#{child.name}' inside text tag; ignoring")
+          when 'altGlyph'
+            add_issue(:unsupported, "Unsupported tag 'altGlyph' inside text tag; ignoring")
             []
           else
             add_issue(:unknown, "Unknown tag '#{child.name}' inside text tag; ignoring")
@@ -307,9 +310,9 @@ module Prawn::SVG
     # overridden from Base, we don't want to call fill/stroke as draw_text does this for us
     def apply_drawing_call; end
 
-    # overridden from Base, transforms can't be applied to tspan elements
+    # overridden from Base, transforms can't be applied to tspan or a elements
     def transformable?
-      source.name != 'tspan'
+      !%w[tspan a].include?(source.name)
     end
 
     # overridden from Base, we want the id to point to the Text element
@@ -379,8 +382,12 @@ module Prawn::SVG
       x_pixels(length) if length&.match(/\d/)
     end
 
-    def parse_wsp(name)
-      (attributes[name] || '').strip.split(COMMA_WSP_REGEXP)
+    def parse_wsp(attribute)
+      (positioning_attribute(attribute) || '').strip.split(COMMA_WSP_REGEXP)
+    end
+
+    def positioning_attribute(attribute)
+      attributes[attribute] unless name == 'a'
     end
   end
 end

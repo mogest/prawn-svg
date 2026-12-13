@@ -784,6 +784,33 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'an a element inside the text' do
+    let(:svg) do
+      '<text>Click <a href="http://example.com" transform="translate(50)" x="200" dy="10" textLength="300">' \
+        '<tspan fill="red">here</tspan></a> or <a>not</a></text>'
+    end
+
+    it 'draws its text in line, ignoring positioning and transforms, and links only the text with an href' do
+      expect(prawn).not_to receive(:transformation_matrix)
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, *opts[:at].map { |n| n.round(3) }]
+        method.call(text, **opts)
+      end
+      links = []
+      allow(prawn).to receive(:link_annotation) { |rect, options| links << [rect.map { |n| n.round(3) }, options[:A][:URI]] }
+
+      process_and_render
+
+      expect(drawn.map(&:first)).to eq ['Click ', 'here', ' or ', 'not']
+      expect(drawn.map(&:last).uniq).to eq [600.0]
+      expect(drawn.map { |d| d[1] }).to eq drawn.map { |d| d[1] }.sort
+      expect(drawn[1][1]).to be < 50
+      expect(links).to eq [[[drawn[1][1], 596.688, drawn[2][1], 615.184], 'http://example.com']]
+      expect(document.issues.map(&:message)).to eq ["Unknown attribute 'x' on <a>", "Unknown attribute 'dy' on <a>", "Unknown attribute 'textLength' on <a>"]
+    end
+  end
+
   describe 'fill/stroke modes' do
     context 'with a stroke and no fill' do
       let(:svg) { '<text stroke="red" fill="none">stroked</text>' }
