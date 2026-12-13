@@ -211,6 +211,27 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with an underline and a line-through' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,100 L 300,100"/></defs>
+          <text font-size="10" text-decoration="underline line-through"><textPath href="#mypath">a</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'draws the underline under the glyph and the line-through over it' do
+      calls = []
+      allow(prawn).to receive(:fill_polygon) { |point, *| calls << point[1].round }
+      allow(prawn).to receive(:draw_text) { |text, **| calls << text }
+
+      process_and_render
+
+      expect(calls).to eq [499, 'a', 504]
+    end
+  end
+
   describe 'with a link' do
     let(:svg) do
       <<~SVG

@@ -774,10 +774,14 @@ describe Prawn::SVG::Elements::Text do
     describe 'multiple decorations' do
       let(:svg) { '<text text-decoration="underline line-through">decorated</text>' }
 
-      it 'draws both underline and line-through' do
-        expect(prawn).to receive(:fill_rectangle).twice.and_call_original
+      it 'draws the underline under the text and the line-through over it' do
+        calls = []
+        allow(prawn).to receive(:fill_rectangle) { |point, *| calls << point[1].round }
+        allow(prawn).to receive(:draw_text) { |text, **| calls << text }
 
         process_and_render
+
+        expect(calls).to eq [599, 'decorated', 605]
       end
     end
   end

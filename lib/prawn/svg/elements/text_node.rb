@@ -99,6 +99,8 @@ module Prawn::SVG
     end
 
     def render(prawn, size, cursor, y_offset)
+      under_text, over_text = component.inside_clip_path ? [[], []] : decoration_lines(prawn, size).partition { |*, over| !over }
+
       chunks.each do |chunk|
         cursor.x = chunk.x if chunk.x
         cursor.x += chunk.anchor_shift if chunk.anchor_shift
@@ -108,10 +110,8 @@ module Prawn::SVG
 
         width = chunk.fixed_width || chunk.base_width
 
-        unless component.inside_clip_path
-          render_decorations(prawn, size, cursor, y_offset, width)
-          render_link_annotation(prawn, size, cursor, y_offset, width)
-        end
+        render_decorations(prawn, under_text, cursor, y_offset, width)
+        render_link_annotation(prawn, size, cursor, y_offset, width) unless component.inside_clip_path
 
         kerning = component.kerning_enabled?
         opts = { size: size, at: [cursor.x, cursor.y + (y_offset || 0)], kerning: kerning }
@@ -131,6 +131,8 @@ module Prawn::SVG
             end
           end
         end
+
+        render_decorations(prawn, over_text, cursor, y_offset, width)
 
         cursor.x += chunk.fixed_width || chunk.base_width
       end
@@ -255,7 +257,8 @@ module Prawn::SVG
 
     DECORATION_METRICS = { 'underline' => :underline_metrics, 'overline' => :overline_metrics, 'line-through' => :strikethrough_metrics }.freeze
 
-    # Each decoration line's top edge above the baseline, and its thickness.
+    # Each decoration line's top edge above the baseline, its thickness, and whether it's painted over the text.
+    # Line-throughs are painted over it, and underlines and overlines under it.
     def decoration_lines(prawn, size)
       decoration = component.computed_properties.text_decoration
 
@@ -263,12 +266,12 @@ module Prawn::SVG
         next unless decoration.include?(name)
 
         offset, thickness = FontMetrics.public_send(metrics, prawn, size)
-        [offset + (thickness / 2.0), thickness]
+        [offset + (thickness / 2.0), thickness, name == 'line-through']
       end
     end
 
-    def render_decorations(prawn, size, cursor, y_offset, width)
-      decoration_lines(prawn, size).each do |top, thickness|
+    def render_decorations(prawn, lines, cursor, y_offset, width)
+      lines.each do |top, thickness|
         prawn.fill_rectangle [cursor.x, cursor.y + (y_offset || 0) + top], width, thickness
       end
     end

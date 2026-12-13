@@ -89,7 +89,8 @@ module Prawn::SVG
 
     def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
       component = text_node.component
-      decoration_edges = inside_clip_path ? [] : text_node.decoration_lines(prawn, size).map { |top, thickness| [top + y_offset, top + y_offset - thickness] }
+      lines = inside_clip_path ? [] : text_node.decoration_lines(prawn, size)
+      under_edges, over_edges = lines.map { |top, thickness, over| [top + y_offset, top + y_offset - thickness, over] }.partition { |*, over| !over }
       linked = !inside_clip_path && component.state.anchor_href
 
       text_node.chunks.each do |chunk|
@@ -114,9 +115,7 @@ module Prawn::SVG
           py = document.sizing.output_height - (mid_y_svg - (half_width * sin))
           along = ->(x, y) { [px + (x * cos) + (y * sin), py - (x * sin) + (y * cos)] }
 
-          decoration_edges.each do |top, bottom|
-            prawn.fill_polygon along.call(0, top), along.call(advances[i], top), along.call(advances[i], bottom), along.call(0, bottom)
-          end
+          fill_decorations(prawn, under_edges, along, advances[i])
 
           if linked
             prawn.rotate(-angle, origin: [px, py]) do
@@ -129,10 +128,18 @@ module Prawn::SVG
           prawn.text_rendering_mode(component.text_rendering_mode) do
             text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
           end
+
+          fill_decorations(prawn, over_edges, along, advances[i])
         end
       end
 
       current_distance
+    end
+
+    def fill_decorations(prawn, edges, along, advance)
+      edges.each do |top, bottom|
+        prawn.fill_polygon along.call(0, top), along.call(advance, top), along.call(advance, bottom), along.call(0, bottom)
+      end
     end
 
     # Compute the advance width for each grapheme cluster: its own width, adjusted by any
