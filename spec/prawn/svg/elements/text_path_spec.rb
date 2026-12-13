@@ -142,6 +142,34 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with a link' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 100,0 L 100,300"/></defs>
+          <text font-size="10"><textPath href="#mypath">a<a href="http://example.com">bc</a></textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'links each linked glyph over its rotated box' do
+      links = []
+      allow(prawn).to receive(:link_annotation) { |rect, options| links << [rect.map { |n| n.round(2) }, options[:A][:URI]] }
+
+      process_and_render
+
+      a, b, c = %w[a b c].map { |char| prawn.width_of(char, size: 10) }
+      # Glyphs face right along a downward path, so their bottom (the descender) is on the left of the path
+      x0 = (100 - (prawn.font.descender / prawn.font_size * 10)).round(2)
+      x1 = (x0 + (prawn.font.height / prawn.font_size * 10)).round(2)
+
+      expect(links).to eq [
+        [[x0, (600 - a - b).round(2), x1, (600 - a).round(2)], 'http://example.com'],
+        [[x0, (600 - a - b - c).round(2), x1, (600 - a - b).round(2)], 'http://example.com']
+      ]
+    end
+  end
+
   describe 'with startOffset' do
     let(:svg) do
       <<~SVG

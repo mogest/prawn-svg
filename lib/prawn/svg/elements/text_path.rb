@@ -108,6 +108,12 @@ module Prawn::SVG
           py_svg = mid_y_svg - (half_width * Math.sin(angle_rad))
           py = document.sizing.output_height - py_svg
 
+          if text_node.component.state.anchor_href && !inside_clip_path
+            prawn.rotate(-angle, origin: [px, py]) do
+              text_node.render_link_annotation(prawn, size, Elements::Text::Cursor.new(px, py), y_offset, char_width)
+            end
+          end
+
           draw_opts = { size: size, at: [px, py + (y_offset || 0)] }
           draw_opts[:rotate] = -angle
 
