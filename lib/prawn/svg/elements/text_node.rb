@@ -60,9 +60,9 @@ module Prawn::SVG
         remaining = carried_dx || carried_dy || rotate&.nonzero? || position_values_remaining?
         rotate = (-rotate if rotate&.nonzero?)
 
-        # Precomposed characters draw better than combining marks, which prawn doesn't position.
-        text_to_draw = remaining ? cluster : remaining_text
-        text_to_draw = text_to_draw.unicode_normalize(:nfc) unless text_to_draw.ascii_only?
+        # Precomposed characters draw better than combining marks and Hangul jamo, which prawn doesn't position.  Only
+        # runs that can compose are normalised, as NFC also replaces singletons like CJK compatibility ideographs.
+        text_to_draw = (remaining ? cluster : remaining_text).gsub(/.[\p{M}\u1161-\u11C2]+/) { |chars| chars.unicode_normalize(:nfc) }
 
         kerning = component.kerning_enabled?
         opts = { size: component.computed_properties.numeric_font_size, kerning: kerning }

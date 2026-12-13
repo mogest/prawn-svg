@@ -393,6 +393,22 @@ describe Prawn::SVG::Elements::Text do
         end
       end
 
+      context 'with a character that NFC replaces' do
+        let(:svg) { "<text font-family=\"Open Sans\">\u2126</text>" }
+
+        it 'draws it as written' do
+          expect(drawn_text).to eq [["\u2126", 0, nil]]
+        end
+      end
+
+      context 'with decomposed Hangul' do
+        let(:svg) { "<text font-family=\"Open Sans\">\u1100\u1161\u11A8</text>" }
+
+        it 'draws the composed syllable' do
+          expect(drawn_text.map(&:first)).to eq ["\uAC01"]
+        end
+      end
+
       context 'with a combining character starting a tspan' do
         let(:svg) { "<text font-family=\"Open Sans\">x<tspan>\u0301</tspan></text>" }
 
