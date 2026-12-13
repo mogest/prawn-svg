@@ -29,9 +29,9 @@ module Prawn::SVG
         with_svg_fonts(prawn) do
           total_baseline_shift = accumulated_baseline_shift + baseline_shift_offset(prawn, size)
 
-          anchor = anchor_component(children) || self
-          current_distance = @start_offset + anchor.text_anchor_shift { advance_along_path(prawn, children, size) }
-          render_children_along_path(prawn, renderer, children, size, total_baseline_shift, current_distance)
+          anchor_chunks(measure_chunks(prawn, children, size))
+          position = Elements::Text::Cursor.new(@start_offset, 0)
+          render_children_along_path(prawn, renderer, children, size, total_baseline_shift, position)
         end
 
         end_x, end_y = @path_length.point_at(@path_length.total_length)
@@ -46,48 +46,50 @@ module Prawn::SVG
 
     private
 
-    def anchor_component(children)
-      children.each do |child|
-        found = child.is_a?(Elements::TextNode) ? (child.component if child.chunks.any?) : anchor_component(child.children)
-        return found if found
-      end
-      nil
-    end
-
-    def advance_along_path(prawn, children, size)
-      children.sum do |child|
+    # Each chunk along the path, with the component of its text and its advance.
+    def measure_chunks(prawn, children, size)
+      children.flat_map do |child|
         if child.is_a?(Elements::TextNode)
-          child.chunks.sum { |chunk| kerned_advances(prawn, child, chunk_clusters(chunk), size).sum }
+          child.chunks.map { |chunk| [child.component, chunk, chunk_advances(prawn, child, chunk, chunk_clusters(chunk), size).sum] }
         else
           child_size = child.computed_properties.numeric_font_size
-          child.with_svg_fonts(prawn) { advance_along_path(prawn, child.children, child_size) }
+          child.with_svg_fonts(prawn) { measure_chunks(prawn, child.children, child_size) }
         end
       end
     end
 
-    def render_children_along_path(prawn, renderer, children, size, baseline_shift, current_distance)
+    # The path's start and each absolute x along it start a new text chunk, anchored by the element containing its
+    # first character.
+    def anchor_chunks(measured)
+      measured.slice_before { |_, chunk| chunk.x }.each do |group|
+        component, first = group.first
+        width = group.sum { |_, chunk, advance| advance + (chunk.dx || 0) } - (first.dx || 0)
+        first.anchor_shift = component.text_anchor_shift { width }
+      end
+    end
+
+    # The position's x is the distance along the path, and its y the distance above it.
+    def render_children_along_path(prawn, renderer, children, size, baseline_shift, position)
       children.each do |child|
         case child
         when Elements::TextNode
           y_offset = (child.component.dominant_baseline_offset(prawn, size || prawn.font_size) || 0) + baseline_shift
-          current_distance = render_text_node_along_path(prawn, child, size, y_offset, current_distance)
+          render_text_node_along_path(prawn, child, size, y_offset, position)
         when Elements::TextComponent
           prawn.save_graphics_state
           child.render_base_calls(prawn, renderer) do
             child_size = child.computed_properties.numeric_font_size
             child.with_svg_fonts(prawn) do
               child_shift = baseline_shift + child.baseline_shift_offset(prawn, child_size)
-              current_distance = render_children_along_path(prawn, renderer, child.children, child_size, child_shift, current_distance)
+              render_children_along_path(prawn, renderer, child.children, child_size, child_shift, position)
             end
           end
           prawn.restore_graphics_state
         end
       end
-
-      current_distance
     end
 
-    def render_text_node_along_path(prawn, text_node, size, y_offset, current_distance)
+    def render_text_node_along_path(prawn, text_node, size, y_offset, position)
       component = text_node.component
       paint = text_node.decoration_paint
       under_edges, over_edges = text_node.decoration_lines(prawn, size).map do |top, thickness, over|
@@ -96,13 +98,19 @@ module Prawn::SVG
       linked = !inside_clip_path && component.state.anchor_href
 
       text_node.chunks.each do |chunk|
+        position.x = @start_offset + chunk.x if chunk.x
+        position.x += chunk.anchor_shift if chunk.anchor_shift
+        position.x += chunk.dx if chunk.dx
+        position.y -= chunk.dy if chunk.dy
+
         clusters = chunk_clusters(chunk)
-        advances = kerned_advances(prawn, text_node, clusters, size)
+        advances = chunk_advances(prawn, text_node, chunk, clusters, size)
+        scaling = chunk.fixed_width && !chunk.length_spacing ? chunk.fixed_width / chunk.base_width : 1
 
         clusters.each_with_index do |(cluster, cluster_runs), i|
-          char_width = text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false })
-          midpoint = current_distance + (char_width / 2.0)
-          current_distance += advances[i]
+          char_width = text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false }) * scaling
+          midpoint = position.x + (char_width / 2.0)
+          position.x += advances[i]
           point = @path_length.point_at(midpoint)
           next unless point
 
@@ -115,33 +123,45 @@ module Prawn::SVG
           # Offset back from midpoint to left edge along the tangent
           px = mid_x - (half_width * cos)
           py = document.sizing.output_height - (mid_y_svg - (half_width * sin))
-          along = ->(x, y) { [px + (x * cos) + (y * sin), py - (x * sin) + (y * cos)] }
+          along = ->(x, y) { [px + (x * cos) + ((y + position.y) * sin), py - (x * sin) + ((y + position.y) * cos)] }
 
           paint_decorations(prawn, paint, under_edges, along, advances[i])
 
           if linked
             prawn.rotate(-angle, origin: [px, py]) do
-              text_node.render_link_annotation(prawn, size, Elements::Text::Cursor.new(px, py), y_offset, char_width)
+              text_node.render_link_annotation(prawn, size, Elements::Text::Cursor.new(px, py), y_offset + position.y, char_width)
             end
           end
 
-          draw_opts = { size: size, at: along.call(0, y_offset), rotate: -angle }
+          draw_opts = { size: size, at: along.call(0, y_offset), rotate: (chunk.rotate || 0) - angle }
 
-          prawn.text_rendering_mode(component.text_rendering_mode) do
-            text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
+          prawn.horizontal_text_scaling(scaling * 100) do
+            prawn.text_rendering_mode(component.text_rendering_mode) do
+              text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
+            end
           end
 
           paint_decorations(prawn, paint, over_edges, along, advances[i])
         end
       end
-
-      current_distance
     end
 
     def paint_decorations(prawn, paint, edges, along, advance)
       edges.product(paint).each do |(top, bottom), operation|
         prawn.public_send "#{operation}_polygon", along.call(0, top), along.call(advance, top), along.call(advance, bottom), along.call(0, bottom)
       end
+    end
+
+    # Each cluster's advance, spaced out or scaled to fit a textLength.  The last chunk under a textLength has no
+    # spacing after its last character.
+    def chunk_advances(prawn, text_node, chunk, clusters, size)
+      advances = kerned_advances(prawn, text_node, clusters, size)
+      return advances unless chunk.fixed_width
+      return advances.map { |advance| advance * chunk.fixed_width / chunk.base_width } unless chunk.length_spacing
+
+      advances.map! { |advance| advance + chunk.length_spacing }
+      advances[-1] += chunk.fixed_width - chunk.base_width - (chunk.length_spacing * advances.length)
+      advances
     end
 
     # Compute the advance width for each grapheme cluster: its own width, adjusted by any
@@ -210,8 +230,14 @@ module Prawn::SVG
       if (percentage = Percentage.parse(value))
         @path_length.total_length * percentage.to_factor
       else
-        x_pixels(value)
+        x_pixels(value) * path_length_scale
       end
+    end
+
+    # Distances along a path with a pathLength are in proportion to it.
+    def path_length_scale
+      path_length = Number.parse(@path_element.attributes['pathLength'].to_s)
+      path_length&.positive? ? @path_length.total_length / path_length : 1
     end
   end
 end

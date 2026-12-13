@@ -282,7 +282,8 @@ module Prawn::SVG
         return unless stretchable_width.positive?
 
         scale = [@text_length - fixed_width + gapped.sum(&:offset), 0].max / stretchable_width
-        chunks.each { |chunk| chunk.fixed_width = chunk.base_width * scale }
+        # A zero-width chunk can't be stretched, and leaving it unfixed avoids dividing by its width.
+        chunks.each { |chunk| chunk.fixed_width = chunk.base_width * scale if chunk.base_width.positive? }
         gapped.each do |chunk|
           chunk.dx *= scale if chunk.dx
           chunk.offset *= scale

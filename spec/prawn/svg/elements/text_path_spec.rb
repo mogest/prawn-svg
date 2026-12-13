@@ -335,7 +335,7 @@ describe Prawn::SVG::Elements::TextPath do
       <<~SVG
         <svg xmlns="http://www.w3.org/2000/svg">
           <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
-          <text x="500" text-anchor="middle"><textPath href="#mypath" startOffset="100">ab</textPath></text>
+          <text text-anchor="middle"><textPath href="#mypath" startOffset="100">ab</textPath></text>
         </svg>
       SVG
     end
@@ -372,8 +372,8 @@ describe Prawn::SVG::Elements::TextPath do
     context 'with textLength' do
       let(:attributes) { 'textLength="100"' }
 
-      it 'measures the advances drawn along the path' do
-        expect(drawn_x_positions).to eq [['c', 180.0], ['d', 190.0]]
+      it 'spaces the glyphs out to fill it, and anchors that width' do
+        expect(drawn_x_positions).to eq [['c', 100.0], ['d', 190.0]]
       end
     end
 
@@ -382,6 +382,130 @@ describe Prawn::SVG::Elements::TextPath do
 
       it 'spaces the letters and includes the spacing in the anchor width' do
         expect(drawn_x_positions).to eq [['c', 160.0], ['d', 180.0]]
+      end
+    end
+  end
+
+  describe 'positioning along the path' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" #{path_attributes} d="M 0,50 L 300,50"/></defs>
+          <text #{text_attributes}><textPath href="#mypath" #{attributes}>#{content}</textPath></text>
+        </svg>
+      SVG
+    end
+    let(:path_attributes) { '' }
+    let(:text_attributes) { '' }
+    let(:attributes) { '' }
+
+    def drawn
+      calls = []
+      allow(prawn).to receive(:width_of) { |text, **| text.length * 10.0 }
+      allow(prawn).to receive(:draw_text) { |text, at:, rotate: 0, **| calls << [text, *at.map { |n| n.round(2) }, rotate.round(2)] }
+      process_and_render
+      calls
+    end
+
+    context 'with x, dx, dy and rotate' do
+      let(:text_attributes) { 'x="20"' }
+      let(:content) { 'a<tspan dx="5" dy="-4 2">bc</tspan><tspan x="100" rotate="30">d</tspan>e' }
+
+      it 'treats x as a distance along the path, dx as a shift along it, dy as a shift across it, and adds rotate' do
+        expect(drawn).to eq [['a', 20.0, 550.0, 0.0], ['b', 35.0, 554.0, 0.0], ['c', 45.0, 552.0, 0.0],
+                             ['d', 100.0, 552.0, -30.0], ['e', 110.0, 552.0, 0.0]]
+      end
+    end
+
+    context 'with an absolute x and text-anchor' do
+      let(:text_attributes) { 'text-anchor="middle"' }
+      let(:content) { 'ab<tspan x="100">cd</tspan>' }
+
+      it 'anchors each chunk at its own x' do
+        expect(drawn.map { |text, x| [text, x] }).to eq [['b', 0.0], ['c', 90.0], ['d', 100.0]]
+      end
+    end
+
+    context 'with textLength on a tspan and text after it' do
+      let(:content) { 'a<tspan textLength="50">bc</tspan>d' }
+
+      it 'spreads the tspan over its textLength, with no space after its last glyph' do
+        expect(drawn.map { |text, x| [text, x] }).to eq [['a', 0.0], ['b', 10.0], ['c', 50.0], ['d', 60.0]]
+      end
+    end
+
+    context 'with spacingAndGlyphs' do
+      let(:attributes) { 'textLength="60" lengthAdjust="spacingAndGlyphs"' }
+      let(:content) { 'abc' }
+
+      it 'stretches the glyphs and their advances' do
+        scaling = []
+        allow(prawn).to receive(:horizontal_text_scaling).and_wrap_original do |method, *args, &block|
+          scaling << args.first unless args.empty?
+          method.call(*args, &block)
+        end
+
+        expect(drawn.map { |text, x| [text, x] }).to eq [['a', 0.0], ['b', 20.0], ['c', 40.0]]
+        expect(scaling.uniq).to eq [200.0]
+      end
+    end
+
+    context 'with y values' do
+      let(:text_attributes) { 'y="10 20"' }
+      let(:content) { 'a<tspan y="30">b</tspan>' }
+
+      it 'ignores them' do
+        expect(drawn).to eq [['a', 0.0, 550.0, 0.0], ['b', 10.0, 550.0, 0.0]]
+      end
+    end
+
+    context 'with spacingAndGlyphs over a zero-size tspan' do
+      let(:attributes) { 'textLength="60" lengthAdjust="spacingAndGlyphs"' }
+      let(:content) { 'a<tspan font-size="0">b</tspan>c' }
+
+      it 'stretches the other glyphs around it' do
+        calls = []
+        allow(prawn).to receive(:width_of) { |text, size:, **| size.zero? ? 0.0 : text.length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, **| calls << [text, at[0]] }
+
+        process_and_render
+
+        expect(calls).to eq [['a', 0.0], ['b', 30.0], ['c', 30.0]]
+      end
+    end
+
+    context 'inside a text with a textLength' do
+      let(:svg) do
+        <<~SVG
+          <svg xmlns="http://www.w3.org/2000/svg">
+            <defs><path id="mypath" d="M 0,50 L 300,50"/></defs>
+            <text textLength="100">ab<textPath href="#mypath">cd</textPath></text>
+          </svg>
+        SVG
+      end
+
+      it 'spaces the glyphs along the path too' do
+        expect(drawn.map { |text, x| [text, x] }).to eq [['ab', 0.0], ['c', 0.0], ['d', 30.0]]
+      end
+    end
+
+    context 'with a startOffset on a path with a pathLength' do
+      let(:path_attributes) { 'pathLength="100"' }
+      let(:attributes) { 'startOffset="50"' }
+      let(:content) { 'a' }
+
+      it 'scales the offset by the path length' do
+        expect(drawn.map { |text, x| [text, x] }).to eq [['a', 150.0]]
+      end
+    end
+
+    context 'with a percentage startOffset on a path with a pathLength' do
+      let(:path_attributes) { 'pathLength="100"' }
+      let(:attributes) { 'startOffset="10%"' }
+      let(:content) { 'a' }
+
+      it 'takes the percentage of the actual length' do
+        expect(drawn.map { |text, x| [text, x] }).to eq [['a', 30.0]]
       end
     end
   end
