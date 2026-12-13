@@ -73,7 +73,7 @@ module Prawn::SVG
         next unless first
 
         width = group.sum { |_, chunk| (chunk.fixed_width || chunk.base_width) + (chunk.dx || 0) } - (first.dx || 0)
-        first.anchor_shift = component.text_anchor_shift(width)
+        first.anchor_shift = component.text_anchor_shift { width }
       end
     end
 

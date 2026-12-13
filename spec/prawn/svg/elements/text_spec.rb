@@ -393,6 +393,14 @@ describe Prawn::SVG::Elements::Text do
         end
       end
 
+      context 'with a combining character starting a tspan' do
+        let(:svg) { "<text font-family=\"Open Sans\">x<tspan>\u0301</tspan></text>" }
+
+        it 'draws it at the pen position, as it has no base character to centre over' do
+          expect(drawn_text).to eq [['x', 0, nil], ["\u0301", 10, nil]]
+        end
+      end
+
       context 'with a list of dx values reaching into a cluster that ends a tspan' do
         let(:svg) { "<text font-family=\"Open Sans\" dx=\"0 0 50\"><tspan>ax\u0301</tspan>b</text>" }
 

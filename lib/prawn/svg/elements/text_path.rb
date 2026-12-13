@@ -30,7 +30,7 @@ module Prawn::SVG
           total_baseline_shift = accumulated_baseline_shift + baseline_shift_offset(prawn, size)
 
           anchor = anchor_component(children) || self
-          current_distance = @start_offset + anchor.text_anchor_shift(advance_along_path(prawn, children, size))
+          current_distance = @start_offset + anchor.text_anchor_shift { advance_along_path(prawn, children, size) }
           render_children_along_path(prawn, renderer, children, size, total_baseline_shift, current_distance)
         end
 
@@ -158,7 +158,9 @@ module Prawn::SVG
 
     # Each grapheme cluster with its font runs, or nil runs if it's all in the primary font.
     def chunk_clusters(chunk)
-      chars = (chunk.font_runs || [[nil, chunk.text]]).flat_map { |font, text| text.chars.map { |char| [font, char] } }
+      return chunk.text.grapheme_clusters.map { |cluster| [cluster, nil] } unless chunk.font_runs
+
+      chars = chunk.font_runs.flat_map { |font, text| text.chars.map { |char| [font, char] } }
 
       chunk.text.grapheme_clusters.map do |cluster|
         cluster_runs = chars.shift(cluster.length).chunk_while { |a, b| a[0] == b[0] }.map { |run| [run[0][0], run.map(&:last).join] }

@@ -61,7 +61,8 @@ module Prawn::SVG
         rotate = (-rotate if rotate&.nonzero?)
 
         # Precomposed characters draw better than combining marks, which prawn doesn't position.
-        text_to_draw = (remaining ? cluster : remaining_text).unicode_normalize(:nfc)
+        text_to_draw = remaining ? cluster : remaining_text
+        text_to_draw = text_to_draw.unicode_normalize(:nfc) unless text_to_draw.ascii_only?
 
         kerning = component.kerning_enabled?
         opts = { size: component.computed_properties.numeric_font_size, kerning: kerning }
@@ -70,9 +71,11 @@ module Prawn::SVG
         if fallback_fonts.any? || !prawn.font.unicode?
           font_runs = split_into_font_runs(prawn, text_to_draw, fallback_fonts)
           text_to_draw = font_runs.map(&:last).join
+          font_runs = nil if font_runs.none?(&:first)
         end
 
-        character_spacing = (combined_kerning_and_letter_spacing || 0) * text_to_draw.grapheme_clusters.length
+        spacing = combined_kerning_and_letter_spacing
+        character_spacing = spacing ? spacing * text_to_draw.grapheme_clusters.length : 0
         word_spacing = (component.word_spacing_pixels || 0) * text_to_draw.count(' ')
         base_width = width_of_text(prawn, text_to_draw, font_runs, opts) + character_spacing + word_spacing
 
@@ -150,8 +153,9 @@ module Prawn::SVG
     end
 
     def render_text_directly(prawn, text, font_runs, opts)
+      return prawn.draw_text(text, **opts) if font_runs.nil? && text.grapheme_clusters.length == text.length
+
       segments = cluster_segments(font_runs || [[nil, text]])
-      return prawn.draw_text(text, **opts) if font_runs.nil? && segments.length == 1
 
       x, y = opts[:at]
       angle = (opts[:rotate] || 0) * Math::PI / 180

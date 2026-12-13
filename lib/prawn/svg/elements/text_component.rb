@@ -114,10 +114,10 @@ module Prawn::SVG
       end
     end
 
-    def text_anchor_shift(width)
+    def text_anchor_shift
       case computed_properties.text_anchor
-      when 'middle' then -width / 2.0
-      when 'end' then -width
+      when 'middle' then -yield / 2.0
+      when 'end' then -yield
       else 0
       end
     end
