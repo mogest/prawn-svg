@@ -304,6 +304,64 @@ describe Prawn::SVG::Elements::Text do
         expect(drawn_text.last).to eq ['b', 200.0]
       end
     end
+
+    context 'without a precomposed form' do
+      before do
+        prawn.font_families.update('Open Sans' => { normal: File.expand_path('../../../sample_ttf/OpenSans-SemiboldItalic.ttf', __dir__) })
+      end
+
+      let(:document) do
+        Prawn::SVG::Document.new(svg, [800, 600], {}, font_registry: Prawn::SVG::FontRegistry.new(prawn.font_families))
+      end
+
+      def drawn_text
+        drawn = []
+        allow(prawn).to receive(:width_of) { |text, **| text.delete("\u0301").length * 10.0 }
+        allow(prawn).to receive(:draw_text) { |text, at:, rotate: nil, **| drawn << [text, at[0].round, rotate] }
+        process_and_render
+        drawn
+      end
+
+      context 'with lists of x and rotate values' do
+        let(:svg) { "<text font-family=\"Open Sans\" x=\"0 100 200 300\" rotate=\"10 20 30 40\">ax\u0301bc</text>" }
+
+        it "draws the cluster at its first character's values and ignores the others" do
+          expect(drawn_text).to eq [['a', 0, -10.0], ['x', 100, -20.0], ["\u0301", 107, -20.0], ['b', 300, -40.0], ['c', 310, -40.0]]
+        end
+      end
+
+      context 'with a list of dx values' do
+        let(:svg) { "<text font-family=\"Open Sans\" dx=\"0 0 50\">ax\u0301bc</text>" }
+
+        it 'moves the character after the cluster by the dx of its other characters' do
+          expect(drawn_text).to eq [['a', 0, nil], ['x', 10, nil], ["\u0301", 17, nil], ['bc', 70, nil]]
+        end
+      end
+
+      context 'with a list of dx values reaching into a cluster that ends a tspan' do
+        let(:svg) { "<text font-family=\"Open Sans\" dx=\"0 0 50\"><tspan>ax\u0301</tspan>b</text>" }
+
+        it 'moves the text after the tspan' do
+          expect(drawn_text).to eq [['a', 0, nil], ['x', 10, nil], ["\u0301", 17, nil], ['b', 70, nil]]
+        end
+      end
+
+      context 'with lists of x and dx values reaching into a cluster that ends a tspan' do
+        let(:svg) { "<text font-family=\"Open Sans\" x=\"0 100 200 300\" dx=\"0 0 50\"><tspan>ax\u0301</tspan>b</text>" }
+
+        it 'moves the character after the tspan from its absolute position' do
+          expect(drawn_text.last).to eq ['b', 350, nil]
+        end
+      end
+
+      context 'with rotate and letter-spacing' do
+        let(:svg) { "<text font-family=\"Open Sans\" font-kerning=\"none\" rotate=\"5\" letter-spacing=\"10\">x\u0301b</text>" }
+
+        it 'spaces the cluster as one character' do
+          expect(drawn_text).to eq [['x', 0, -5.0], ["\u0301", 7, -5.0], ['b', 20, -5.0]]
+        end
+      end
+    end
   end
 
   describe 'percentage word-spacing' do

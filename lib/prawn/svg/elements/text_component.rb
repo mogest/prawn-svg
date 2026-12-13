@@ -4,6 +4,7 @@ module Prawn::SVG
     attr_reader :x_values, :y_values, :dx, :dy, :rotation, :text_length, :length_adjust
     attr_reader :font, :fallback_fonts
     attr_reader :inside_clip_path
+    attr_accessor :carried_offsets
 
     def initialize(document, source, _calls, state, parent_component = nil)
       if parent_component.nil? && source.name != 'text'

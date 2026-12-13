@@ -38,36 +38,30 @@ module Prawn::SVG
       remaining_text = component.word_spacing_pixels ? @text.tr("\u00A0", ' ') : @text
       @chunks = []
 
+      root = components.last
+
       while remaining_text != ''
-        x = y = dx = dy = rotate = nil
-        remaining = rotation_remaining = false
-
-        comp = component
-        while comp
-          shifted = comp.x_values.shift
-          x ||= shifted
-          shifted = comp.y_values.shift
-          y ||= shifted
-          shifted = comp.dx.shift
-          dx ||= shifted
-          shifted = comp.dy.shift
-          dy ||= shifted
-
-          shifted = comp.rotation.length > 1 ? comp.rotation.shift : comp.rotation.first
-          if shifted && rotate.nil?
-            rotate = shifted
-            remaining ||= comp.rotation != [0]
-          end
-
-          remaining ||= comp.x_values.any? || comp.y_values.any? || comp.dx.any? || comp.dy.any? || (rotate && rotate != 0)
-          rotation_remaining ||= comp.rotation.length > 1
-          comp = comp.parent_component
+        # A grapheme cluster is drawn as one glyph. As for a ligature in SVG 1.1, it takes its first character's
+        # x, y and rotate, and the dx and dy of its other characters move the character after it, which may be in
+        # another text node.
+        cluster = remaining_text[/\X/]
+        x, y, dx, dy, rotate = shift_position_values
+        carried_dx, carried_dy = root.carried_offsets
+        dx = sum_offsets([dx, carried_dx])
+        dy = sum_offsets([dy, carried_dy])
+        carried_dx = carried_dy = nil
+        (cluster.length - 1).times do
+          _, _, other_dx, other_dy = shift_position_values
+          carried_dx = sum_offsets([carried_dx, other_dx])
+          carried_dy = sum_offsets([carried_dy, other_dy])
         end
+        root.carried_offsets = [carried_dx, carried_dy]
 
-        rotate = (-rotate if rotate && rotate != 0)
+        remaining = carried_dx || carried_dy || rotate&.nonzero? || position_values_remaining?
+        rotate = (-rotate if rotate&.nonzero?)
 
         # Precomposed characters draw better than combining marks, which prawn doesn't position.
-        text_to_draw = (remaining ? remaining_text[0..0] : remaining_text).unicode_normalize(:nfc)
+        text_to_draw = (remaining ? cluster : remaining_text).unicode_normalize(:nfc)
 
         kerning = component.kerning_enabled?
         opts = { size: component.computed_properties.numeric_font_size, kerning: kerning }
@@ -87,19 +81,13 @@ module Prawn::SVG
         @chunks << Chunk.new(text_to_draw, x, y, dx, dy, rotate, base_width, offset, nil, font_runs)
 
         if remaining
-          remaining_text = remaining_text[1..]
+          remaining_text = remaining_text[cluster.length..]
         else
-          # we can get to this path with rotations still pending
-          # solve this by shifting them out by the number of
-          # characters we've just drawn
-          shift = remaining_text.length - 1
-          if rotation_remaining && shift.positive?
-            comp = component
-            while comp
-              count = [shift, comp.rotation.length - 1].min
-              comp.rotation.shift(count) if count.positive?
-              comp = comp.parent_component
-            end
+          # The last rotation in a list applies to the characters after it, so shift out those just drawn.
+          shift = remaining_text.length - cluster.length
+          components.each do |comp|
+            count = [shift, comp.rotation.length - 1].min
+            comp.rotation.shift(count) if count.positive?
           end
 
           break
@@ -316,6 +304,39 @@ module Prawn::SVG
 
     def scaled_font_size(prawn, method_name, size)
       (prawn.font.public_send(method_name) / prawn.font_size) * size
+    end
+
+    def components
+      @components ||= [component].tap do |comps|
+        comps << comps.last.parent_component while comps.last.parent_component
+      end
+    end
+
+    # Each component's lists hold values for its characters in turn, and the innermost component's value is used.
+    def shift_position_values
+      x = y = dx = dy = rotate = nil
+      components.each do |comp|
+        shifted = comp.x_values.shift
+        x ||= shifted
+        shifted = comp.y_values.shift
+        y ||= shifted
+        shifted = comp.dx.shift
+        dx ||= shifted
+        shifted = comp.dy.shift
+        dy ||= shifted
+        shifted = comp.rotation.length > 1 ? comp.rotation.shift : comp.rotation.first
+        rotate ||= shifted
+      end
+      [x, y, dx, dy, rotate]
+    end
+
+    def position_values_remaining?
+      rotation = components.map(&:rotation).find(&:any?)
+      (rotation && rotation != [0]) || components.any? { |comp| comp.x_values.any? || comp.y_values.any? || comp.dx.any? || comp.dy.any? }
+    end
+
+    def sum_offsets(offsets)
+      offsets.compact.reduce(:+)
     end
 
     def combined_kerning_and_letter_spacing
