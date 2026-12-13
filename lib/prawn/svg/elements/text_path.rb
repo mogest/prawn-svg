@@ -76,7 +76,7 @@ module Prawn::SVG
           child.render_base_calls(prawn, renderer) do
             child_size = child.computed_properties.numeric_font_size
             child.with_svg_fonts(prawn) do
-              child_y_offset = child.dominant_baseline_offset(prawn, child_size || prawn.font_size)
+              child_y_offset = child.dominant_baseline_offset(prawn, child_size || prawn.font_size) || 0
               current_distance = render_children_along_path(prawn, renderer, child.children, child_size, child_y_offset, current_distance)
             end
           end
@@ -114,8 +114,8 @@ module Prawn::SVG
             end
           end
 
-          draw_opts = { size: size, at: [px, py + (y_offset || 0)] }
-          draw_opts[:rotate] = -angle
+          at = [px + (y_offset * Math.sin(angle_rad)), py + (y_offset * Math.cos(angle_rad))]
+          draw_opts = { size: size, at: at, rotate: -angle }
 
           prawn.text_rendering_mode(text_node.component.text_rendering_mode) do
             text_node.render_text_directly(prawn, cluster, cluster_runs, draw_opts)
