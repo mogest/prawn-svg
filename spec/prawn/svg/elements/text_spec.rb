@@ -148,6 +148,15 @@ describe Prawn::SVG::Elements::Text do
   end
 
   describe 'conventional whitespace handling' do
+    let(:drawn_texts) { [] }
+
+    before do
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn_texts << text
+        method.call(text, **opts)
+      end
+    end
+
     let(:svg) do
       <<~SVG
         <text>
@@ -168,15 +177,26 @@ describe Prawn::SVG::Elements::Text do
     end
 
     it 'correctly apportions white space between the tags' do
-      drawn_texts = []
-      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
-        drawn_texts << text
-        method.call(text, **opts)
-      end
-
       process_and_render
-
       expect(drawn_texts).to eq ['Some text here ', 'More text', 'Even more', ' leading goodness ', 'ok']
+    end
+
+    context 'with whitespace-only text between elements' do
+      let(:svg) { "<text>a<tspan> </tspan> b<tspan>c</tspan>\n  <tspan>d</tspan></text>" }
+
+      it 'collapses it to one space' do
+        process_and_render
+        expect(drawn_texts).to eq ['a', ' ', 'b', 'c', ' ', 'd']
+      end
+    end
+
+    context 'with a space after preserved white space' do
+      let(:svg) { '<text>x<tspan xml:space="preserve">y </tspan> z</text>' }
+
+      it 'keeps both' do
+        process_and_render
+        expect(drawn_texts).to eq ['x', 'y ', ' z']
+      end
     end
   end
 

@@ -112,10 +112,10 @@ module Prawn::SVG
 
     def apportion_leading_and_trailing_spaces(text_nodes)
       text_nodes.each_cons(2) do |a, b|
-        if a.text.empty?
-          # Empty strings can only get a leading space from the previous non-empty text,
-          # and never get a trailing space
-        elsif a.trailing_space?
+        # A whitespace-only node, still empty or given a leading space, never gets a trailing space.
+        next if a.text.empty? || (a.text == ' ' && a.trailing_space?)
+
+        if a.trailing_space?
           a.text += ' '
         elsif b.leading_space?
           b.text = " #{b.text}"
