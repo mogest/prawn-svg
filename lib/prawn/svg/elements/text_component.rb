@@ -265,11 +265,15 @@ module Prawn::SVG
 
     # lengthAdjust="spacing" spreads the extra space evenly between the characters, so their advances total textLength.
     # lengthAdjust="spacingAndGlyphs" stretches the glyphs and, like Chromium, the dx gaps between them.
+    # textLength spans the first character to the last, so the first character's dx moves the text without counting.
+    # SVG 1.1 counts a tspan's own dx, but this follows SVG 2's layout algorithm, as browsers do, to match what people
+    # see when they view the SVG in a browser.
     def fit_to_text_length(flexible_width, fixed_width)
       chunks = flexible_chunks
+      first = all_chunks.first
+      fixed_width -= first.offset
 
       if @length_adjust == 'spacingAndGlyphs'
-        first = all_chunks.first
         gapped = chunks.reject { |chunk| chunk.equal?(first) }
         stretchable_width = flexible_width + gapped.sum { |chunk| chunk.dx || 0 }
         return unless stretchable_width.positive?

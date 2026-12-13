@@ -463,6 +463,22 @@ describe Prawn::SVG::Elements::Text do
     end
   end
 
+  describe 'textLength with lengthAdjust spacing and a leading dx' do
+    let(:svg) { '<text dx="10" textLength="100">ab</text>' }
+
+    it 'starts the text length after the dx' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [text, opts[:at][0], prawn.character_spacing]
+        method.call(text, **opts)
+      end
+
+      process_and_render
+
+      expect(drawn).to eq [['ab', 10, 100 - prawn.width_of('ab', size: 16, kerning: true)]]
+    end
+  end
+
   describe 'textLength with lengthAdjust spacing on a tspan inside another' do
     let(:svg) { '<text textLength="200">ab<tspan textLength="50">cd</tspan>ef</text>' }
 
@@ -500,15 +516,15 @@ describe Prawn::SVG::Elements::Text do
     context 'with a dx between the characters' do
       let(:svg) { '<text dx="10" textLength="200" lengthAdjust="spacingAndGlyphs">ab<tspan dx="20">cd</tspan></text>' }
 
-      it 'stretches the dx gap along with the glyphs, but not the leading dx' do
+      it 'stretches the dx gap along with the glyphs, and starts the text length after the leading dx' do
         process_and_render
 
-        scale = 190 / (width.call('ab') + 20 + width.call('cd'))
+        scale = 200 / (width.call('ab') + 20 + width.call('cd'))
         expect(drawn.map(&:first)).to eq %w[ab cd]
         expect(drawn[0][1]).to eq 10
         expect(drawn[1][1]).to be_within(1e-9).of(10 + ((width.call('ab') + 20) * scale))
         expect(drawn.map(&:last)).to all(be_within(1e-9).of(scale * 100))
-        expect(drawn[1][1] + (width.call('cd') * scale)).to be_within(1e-9).of(200)
+        expect(drawn[1][1] + (width.call('cd') * scale)).to be_within(1e-9).of(210)
       end
     end
 
