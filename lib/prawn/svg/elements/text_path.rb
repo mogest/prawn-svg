@@ -13,7 +13,7 @@ module Prawn::SVG
         raise SkipElementQuietly
       end
 
-      @path_length = Calculators::PathLength.new(@path_element.commands)
+      @path_length = Calculators::PathLength.new(path_commands)
 
       raise SkipElementQuietly if @path_length.total_length <= 0
 
@@ -165,6 +165,16 @@ module Prawn::SVG
       return unless source&.name == 'path'
 
       Elements::Path.new(document, source, [], State.new.tap { |state| state.viewport_sizing = document.sizing }).tap(&:process)
+    end
+
+    def path_commands
+      transform = @path_element.attributes['transform']
+      return @path_element.commands unless transform
+
+      matrix = parse_transform_attribute(transform, space: :svg)
+      @path_element.commands.map do |command|
+        command.class.new(*command.to_a.map { |point| (matrix * Vector[*point, 1.0]).to_a.first(2) })
+      end
     end
 
     def parse_start_offset

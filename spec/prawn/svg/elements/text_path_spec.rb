@@ -116,6 +116,32 @@ describe Prawn::SVG::Elements::TextPath do
     end
   end
 
+  describe 'with a transform on the referenced path' do
+    let(:svg) do
+      <<~SVG
+        <svg xmlns="http://www.w3.org/2000/svg">
+          <defs><path id="mypath" d="M 0,0 L 100,0" transform="translate(20,100) scale(2) rotate(90)"/></defs>
+          <text font-size="16"><textPath href="#mypath" startOffset="50%">A</textPath></text>
+        </svg>
+      SVG
+    end
+
+    it 'lays the text out along the transformed path' do
+      drawn = []
+      allow(prawn).to receive(:draw_text).and_wrap_original do |method, text, **opts|
+        drawn << [opts[:at], opts[:rotate]]
+        method.call(text, **opts)
+      end
+
+      process_and_render
+
+      (x, y), rotate = drawn.first
+      expect(x).to be_within(0.01).of(20)
+      expect(y).to be_within(0.01).of(600 - 200)
+      expect(rotate).to be_within(0.01).of(-90)
+    end
+  end
+
   describe 'with startOffset' do
     let(:svg) do
       <<~SVG
