@@ -1,6 +1,6 @@
 module Prawn::SVG
   class Elements::TextNode
-    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs, :anchor_shift, :length_spacing)
+    Chunk = Struct.new(:text, :x, :y, :dx, :dy, :rotate, :base_width, :offset, :fixed_width, :font_runs, :anchor_shift, :length_spacing, :widths, :advances)
 
     attr_reader :component, :chunks
     attr_accessor :text

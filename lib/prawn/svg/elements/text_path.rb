@@ -50,7 +50,12 @@ module Prawn::SVG
     def measure_chunks(prawn, children, size)
       children.flat_map do |child|
         if child.is_a?(Elements::TextNode)
-          child.chunks.map { |chunk| [child.component, chunk, chunk_advances(prawn, child, chunk, chunk_clusters(chunk), size).sum] }
+          child.chunks.map do |chunk|
+            clusters = chunk_clusters(chunk)
+            chunk.widths = clusters.map { |cluster, cluster_runs| child.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false }) }
+            chunk.advances = chunk_advances(prawn, child, chunk, clusters, size)
+            [child.component, chunk, chunk.advances.sum]
+          end
         else
           child_size = child.computed_properties.numeric_font_size
           child.with_svg_fonts(prawn) { measure_chunks(prawn, child.children, child_size) }
@@ -104,11 +109,11 @@ module Prawn::SVG
         position.y -= chunk.dy if chunk.dy
 
         clusters = chunk_clusters(chunk)
-        advances = chunk_advances(prawn, text_node, chunk, clusters, size)
+        advances = chunk.advances
         scaling = chunk.fixed_width && !chunk.length_spacing ? chunk.fixed_width / chunk.base_width : 1
 
         clusters.each_with_index do |(cluster, cluster_runs), i|
-          char_width = text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false }) * scaling
+          char_width = chunk.widths[i] * scaling
           midpoint = position.x + (char_width / 2.0)
           position.x += advances[i]
           point = @path_length.point_at(midpoint)
@@ -155,7 +160,7 @@ module Prawn::SVG
     # Each cluster's advance, spaced out or scaled to fit a textLength.  The last chunk under a textLength has no
     # spacing after its last character.
     def chunk_advances(prawn, text_node, chunk, clusters, size)
-      advances = kerned_advances(prawn, text_node, clusters, size)
+      advances = kerned_advances(prawn, text_node, clusters, chunk.widths, size)
       return advances unless chunk.fixed_width
       return advances.map { |advance| advance * chunk.fixed_width / chunk.base_width } unless chunk.length_spacing
 
@@ -166,7 +171,7 @@ module Prawn::SVG
 
     # Compute the advance width for each grapheme cluster: its own width, adjusted by any
     # pair kerning with the following cluster, plus letter and word spacing.
-    def kerned_advances(prawn, text_node, clusters, size)
+    def kerned_advances(prawn, text_node, clusters, widths, size)
       kerning = text_node.component.kerning_enabled?
       letter_spacing = text_node.combined_kerning_and_letter_spacing || 0
       word_spacing = text_node.component.word_spacing_pixels || 0
@@ -179,10 +184,10 @@ module Prawn::SVG
 
         advance =
           if kerning && next_cluster && font != :mixed && font == font_of.call(next_runs)
-            width = ->(s, kern) { text_node.width_of_text(prawn, s, runs(font, s), { size: size, kerning: kern }) }
-            width.call("#{cluster}#{next_cluster}", true) - width.call(next_cluster, false)
+            pair = "#{cluster}#{next_cluster}"
+            text_node.width_of_text(prawn, pair, runs(font, pair), { size: size, kerning: true }) - widths[i + 1]
           else
-            text_node.width_of_text(prawn, cluster, cluster_runs, { size: size, kerning: false })
+            widths[i]
           end
 
         advance + letter_spacing + (cluster == ' ' ? word_spacing : 0)
