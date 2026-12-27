@@ -161,7 +161,7 @@ class Prawn::SVG::Elements::Gradient < Prawn::SVG::Elements::Base
 
   def load_stops
     @stops = svg_child_elements.each_with_object([]) do |child, result|
-      next unless child.name == 'stop' && child.attributes['offset']
+      next unless child.name == 'stop'
 
       stop = Prawn::SVG::Elements::Stop.new(document, child, [], state.dup)
       stop.process
@@ -195,8 +195,9 @@ class Prawn::SVG::Elements::Gradient < Prawn::SVG::Elements::Base
     end
   end
 
+  # A missing offset is zero, like in SVG 2 and browsers.  Figma leaves it out when it is zero.
   def stop_offset(value)
-    return 0.0 unless Prawn::SVG::AttributeValue.valid?(:number_or_percentage, value)
+    return 0.0 unless value && Prawn::SVG::AttributeValue.valid?(:number_or_percentage, value)
 
     percentage_or_proportion(value).clamp(0.0, 1.0)
   end
