@@ -90,7 +90,7 @@ module Prawn::SVG::Pathable
         first_angles.last
       else
         first = first_angles.last
-        second = second_angles.last
+        second = second_angles.first
         bisect = (first + second) / 2.0
 
         if (first - second).abs > 180

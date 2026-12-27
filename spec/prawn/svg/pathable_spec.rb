@@ -77,8 +77,20 @@ RSpec.describe Prawn::SVG::Pathable do
       end
 
       it 'calls apply_marker on the marker' do
-        expect(marker).to receive(:apply_marker).with(subject, point: [20, 20], angle: 45)
+        expect(marker).to receive(:apply_marker).with(subject, point: [20, 20], angle: 22.5)
         expect(marker).to receive(:apply_marker).with(subject, point: [30, 30], angle: -45)
+        subject.apply_markers
+      end
+
+      it 'follows the path where two curves meet smoothly' do
+        commands = [
+          Prawn::SVG::Pathable::Move.new([0, 100]),
+          Prawn::SVG::Pathable::Curve.new([100, 0], [0, 50], [50, 0]),
+          Prawn::SVG::Pathable::Curve.new([200, 100], [150, 0], [200, 50])
+        ]
+        subject.instance_variable_set(:@commands, commands)
+
+        expect(marker).to receive(:apply_marker).with(subject, point: [100, 0], angle: 0)
         subject.apply_markers
       end
     end
