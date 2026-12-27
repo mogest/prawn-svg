@@ -24,6 +24,28 @@ describe Prawn::SVG::Elements::Gradient do
     end
   end
 
+  describe 'stops without an offset' do
+    let(:svg) do
+      <<-SVG
+        <linearGradient id="flag">
+          <stop stop-color="red"/>
+          <stop offset="0.5" stop-color="white"/>
+          <stop stop-color="lime"/>
+          <stop offset="1" stop-color="blue"/>
+        </linearGradient>
+      SVG
+    end
+
+    it 'puts them at zero, or at the offset of the stop before them' do
+      expect(element.stops).to eq [
+        { offset: 0.0, color: 'ff0000', opacity: 1.0 },
+        { offset: 0.5, color: 'ffffff', opacity: 1.0 },
+        { offset: 0.5, color: '00ff00', opacity: 1.0 },
+        { offset: 1.0, color: '0000ff', opacity: 1.0 }
+      ]
+    end
+  end
+
   describe 'an id with surrounding whitespace' do
     let(:svg) { '<linearGradient id=" flag "><stop offset="0" stop-color="red"/></linearGradient>' }
 
