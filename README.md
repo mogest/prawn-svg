@@ -40,6 +40,13 @@ pass the following options to tailor its operation.  Unknown options raise `Argu
   Type: integer · Default: vertical space available\
   Desired height of the SVG.
 
+- **`:view`**\
+  Type: string, `nil` · Default: `nil`\
+  Renders a single named view instead of the whole document.  Give a `<view>` element's `id` (a leading `#` is
+  allowed), or an `svgView(...)` specification such as `svgView(viewBox(0,0,100,100))`.  The selected view's
+  `viewBox` and `preserveAspectRatio` override those on the root `<svg>`.  If no `<view>` matches the id, the whole
+  document is rendered.  This is the top-level equivalent of a `#viewId` fragment on an `<image>` href.
+
 - **`:web_requests`**\
   Type: boolean, callable · Default: `false`\
   If true, prawn-svg will fetch http and https URLs for images, `@font-face` fonts, `@import` stylesheets and external
@@ -117,6 +124,7 @@ svg data,
   vposition:          nil,           # :top, :center, :bottom, integer; nil = cursor
   width:              nil,           # nil = available width
   height:             nil,           # nil = available height
+  view:               nil,           # <view> id or svgView(...)
   web_requests:       false,         # true, callable
   file_requests:      false,         # directory path, callable
   cache_requests:     {},            # Hash-like, false; default is new per render
@@ -169,7 +177,8 @@ prawn-svg supports almost all of the full SVG 1.1 specification:
    `<foreignObject>` tags are ignored as prawn-svg cannot handle non-SVG data.
 
  - `<view>` element for defining named views.  Fragment identifiers (`#viewId` and `#svgView(...)`) on
-   `<image>` hrefs select which view to render an external SVG with.
+   `<image>` hrefs select which view to render an external SVG with, and the `:view` option selects a view for the
+   top-level document.
 
  - properties: `clip-path`, `clip-rule`, `color`, `display`, `fill`, `fill-opacity`, `fill-rule`, `opacity`, `overflow`,
    `stroke`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-opacity`, `stroke-width`,
