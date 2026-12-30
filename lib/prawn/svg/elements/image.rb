@@ -87,7 +87,7 @@ class Prawn::SVG::Elements::Image < Prawn::SVG::Elements::Base
       attribute_overrides['preserveAspectRatio'] = preserve_aspect_ratio if preserve_aspect_ratio
 
       if @fragment
-        view_attrs = resolve_svg_fragment(data, @fragment)
+        view_attrs = resolve_fragment_view(data)
         attribute_overrides.merge!(view_attrs) if view_attrs
       end
 
@@ -124,43 +124,8 @@ class Prawn::SVG::Elements::Image < Prawn::SVG::Elements::Base
     end
   end
 
-  def resolve_svg_fragment(data, fragment)
-    if fragment.start_with?('svgView(') && fragment.end_with?(')')
-      parse_svg_view_specification(fragment)
-    else
-      find_view_element_attributes(data, fragment)
-    end
-  end
-
-  SVG_VIEW_PARAM_REGEXP = /(\w+)\(([^)]*)\)/.freeze
-
-  def parse_svg_view_specification(fragment)
-    spec = fragment[8..-2]
-    attrs = {}
-
-    spec.split(';').each do |part|
-      next unless (match = part.strip.match(SVG_VIEW_PARAM_REGEXP))
-
-      case match[1]
-      when 'viewBox' then attrs['viewBox'] = match[2]
-      when 'preserveAspectRatio' then attrs['preserveAspectRatio'] = match[2]
-      end
-    end
-
-    attrs.empty? ? nil : attrs
-  end
-
-  def find_view_element_attributes(data, fragment)
-    root = @document.parse_root(data)
-    return unless root
-
-    element = REXML::XPath.match(root, '//*[@id=$id]', nil, 'id' => fragment).first
-    return unless element&.name == 'view'
-
-    attrs = {}
-    attrs['viewBox'] = element.attributes['viewBox'] if element.attributes['viewBox']
-    attrs['preserveAspectRatio'] = element.attributes['preserveAspectRatio'] if element.attributes['preserveAspectRatio']
-    attrs.empty? ? nil : attrs
+  def resolve_fragment_view(data)
+    Prawn::SVG::FragmentView.resolve(@document.parse_root(data), @fragment)
   rescue RuntimeError
     nil
   end

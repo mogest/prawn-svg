@@ -58,6 +58,11 @@ class Prawn::SVG::Document
     @resource_loader =
       root_document ? root_document.resource_loader.with_url_loader(url_loader) : Prawn::SVG::ResourceLoader.new(url_loader, work_budget)
 
+    if root_document.nil? && (view_fragment = options[:view])
+      view_overrides = Prawn::SVG::FragmentView.resolve(@root, view_fragment)
+      attribute_overrides = attribute_overrides.merge(view_overrides) if view_overrides
+    end
+
     attributes = @root.attributes.dup
     attribute_overrides.each { |key, value| attributes.add(REXML::Attribute.new(key, value)) }
 
@@ -144,7 +149,7 @@ class Prawn::SVG::Document
     self.class.new(
       data, [width, height],
       # Without the root's cache, it can't read files the root cached.  Its web URLs still go through the root.
-      @options.merge(file_requests: false, cache_requests: false, width: width, height: height),
+      @options.merge(file_requests: false, cache_requests: false, width: width, height: height, view: nil),
       font_registry:       font_registry&.fork,
       attribute_overrides: attribute_overrides,
       root_document:       root_document

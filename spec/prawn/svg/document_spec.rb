@@ -4,6 +4,49 @@ describe Prawn::SVG::Document do
   let(:bounds) { [100, 100] }
   let(:options) { {} }
 
+  describe 'the :view option' do
+    let(:svg) do
+      <<~SVG
+        <svg width="400" height="400" xmlns="http://www.w3.org/2000/svg">
+          <view id="topLeft" viewBox="0 0 100 100"/>
+          <view id="bottomRight" viewBox="100 100 100 100"/>
+          <rect x="0" y="0" width="100" height="100" fill="red"/>
+          <rect x="100" y="100" width="100" height="100" fill="blue"/>
+        </svg>
+      SVG
+    end
+
+    it 'renders the whole document when no view is given' do
+      document = Prawn::SVG::Document.new(svg, bounds, {})
+      expect(document.sizing.viewport_width).to eq 400.0
+      expect(document.sizing.viewport_height).to eq 400.0
+    end
+
+    it 'selects a named <view> by id' do
+      document = Prawn::SVG::Document.new(svg, bounds, { view: 'topLeft' })
+      expect(document.sizing.viewport_width).to eq 100.0
+      expect(document.sizing.viewport_height).to eq 100.0
+    end
+
+    it 'accepts a leading # on the view id' do
+      document = Prawn::SVG::Document.new(svg, bounds, { view: '#bottomRight' })
+      expect(document.sizing.viewport_width).to eq 100.0
+      expect(document.sizing.viewport_height).to eq 100.0
+    end
+
+    it 'supports an svgView() specification' do
+      document = Prawn::SVG::Document.new(svg, bounds, { view: 'svgView(viewBox(0,0,200,50))' })
+      expect(document.sizing.viewport_width).to eq 200.0
+      expect(document.sizing.viewport_height).to eq 50.0
+    end
+
+    it 'falls back to the root viewBox when the id is unknown' do
+      document = Prawn::SVG::Document.new(svg, bounds, { view: 'nonexistent' })
+      expect(document.sizing.viewport_width).to eq 400.0
+      expect(document.sizing.viewport_height).to eq 400.0
+    end
+  end
+
   describe '#initialize' do
     context 'with a well-formed document' do
       let(:svg) { '<svg></svg>' }

@@ -9,6 +9,7 @@ require 'prawn'
 require 'prawn/svg/version'
 require 'prawn/svg/error'
 require 'prawn/svg/issue'
+require 'prawn/svg/fragment_view'
 
 require 'css_parser'
 
